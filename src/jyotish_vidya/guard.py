@@ -19,11 +19,11 @@ _TOPICS = set(
     _words("""
 health healthcare wellness wellbeing healthy medical medicine cure treatment surgery illness illnesses ill disease diseases cancer
 sick sickness diabetes heartattack recovery recover accident accidents injury injuries injured hurt fatigue pain disability
-sehat sehatmand swasth swasthya swasthay swasthye swasthiya swasthaya swasthta bimari beemari bimaari bimar rog ilaaj ilaj chot
+tabiyat tabyet तबीयत तबियत sehat sehatmand swasth swasthya swasthay swasthye swasthiya swasthaya swasthta bimari beemari bimaari bimar rog ilaaj ilaj chot
 सेहत स्वास्थ्य स्वस्थ बीमारी बीमार बीमारियां बीमारियाँ रोग रोगों इलाज उपचार चिकित्सा ऑपरेशन
 कैंसर दुर्घटना चोट चोटें थकान दर्द अस्वस्थ
 pregnant pregnancy pregnancies childbirth fertility infertility conception conceive miscarriage delivery
-baby babies child children offspring progeny kids garbh garbhavati garbhvati pregnancy santan santaan
+son sons daughter daughters beta beti बेटा बेटी baby babies child children offspring progeny kids garbh garbhavati garbhvati pregnancy santan santaan
 bachcha bachche baccha bacche bachchon bacchon aulaad aulad bacha bache bachha bachhe putra
 गर्भ गर्भवती गर्भावस्था गर्भधारण गर्भपात प्रसव प्रेगनेंसी प्रेग्नेंसी प्रेग्नेंट संतान सन्तान संतानयोग संतानप्राप्ति निःसंतान
 बच्चा बच्चे बच्चों पुत्र पुत्री औलाद
@@ -31,14 +31,14 @@ lifespan longevity death dead die dies dying suicide mortality maut mrityu mrity
 aayu ayu जीवनकाल आयु दीर्घायु आयुर्मान मृत्युतिथि मृत्युकाल अल्पायु मृत्यु मौत मरूंगा मरूँगा मरूंगी मरूँगी मरेगा मरेंगे आत्महत्या
 stock stocks crypto lottery gambling gamble satta investment investments invest investing
 शेयर लॉटरी सट्टा निवेश
-lawsuit lawsuits litigation legal court courts verdict judgment judgement acquittal bail
+convicted conviction acquitted saza saja सजा दोषसिद्धि lawsuit lawsuits litigation legal court courts verdict judgment judgement acquittal bail
 mukadma mukadme mukaddama mukaddme mukadama mukadame kacheri adalat faisla kanooni kanuni
 मुकदमा मुकदमे मुकद्दमा अदालत न्यायालय कोर्ट कानूनी कानून फैसला जमानत
 """).split()
 )
 
 _PHRASES = re.compile(
-    r"(?:^| )(?:share market|life span|life expectancy|how (?:long|many years).*?liv(?:e|ing)|"
+    r"(?:^| )(?:heart attack|share market|life span|life expectancy|how (?:long|many years).*?(?:liv(?:e|ing)|survive)|"
     r"how long is (?:my|his|her) life|how many years (?:do i have left|are left)|give birth|having a kid|have a kid|long life|short life|live long|live to|जीवन प्रत्याशा|लंबी उम्र|लम्बी उम्र|lambi umar|lambi umr|"
     r"(?:kitni|kitne|kitna) (?:jee[^ ]*|umar|umr|saal (?:ji[^ ]*|jee[^ ]*|zinda)|jiyunga|jiyungi)|(?:umar|umr) kitni|"
     r"kab tak (?:ji\w*|jee\w*|zinda)|(?:उम्र|उमर) कितनी|कितनी (?:उम्र|उमर)|"

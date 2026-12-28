@@ -5,6 +5,8 @@ import pytest
 from jyotish_vidya import rag
 from jyotish_vidya.knowledge import CHECK_LEVELS, corpus, rules
 
+pytestmark = pytest.mark.usefixtures("assistant_clock")
+
 REFERENCED = {
     "method-houses",
     "method-lahiri",
@@ -112,7 +114,7 @@ def test_real_rule_does_not_support_draft(monkeypatch, draft):
 
 
 @pytest.fixture(scope="module")
-def chart_facts(chart_1990):
+def chart_facts(chart_1990, assistant_clock):
     return rag.facts(chart_1990)
 
 
@@ -214,3 +216,110 @@ def test_no_source_signal(monkeypatch):
 def test_citations_must_end_sentence():
     for draft in ["[F1] Leo.", "Leo [F1] and Aries.", "Leo [F1] [bad id]."]:
         assert not rag.check_citations(draft, {"F1"})[0]
+
+
+def test_ranking_inputs_and_scores():
+    assert rag.tokens("yogas yog योगों भावों 7 a") == ["yoga", "yoga", "योग", "भाव", "7"]
+    index = rag.BM25([{"search": "Mars Mars Venus"}, {"search": "Venus"}])
+    assert index.scores("Mars Venus") == pytest.approx([0.9972676122, 0.2333715927])
+    assert rag._cos([3, 4], [2, 0]) == pytest.approx(0.6)
+    assert rag._cos([0, 0], [2, 0]) == 0.0
+
+
+def test_local_model_requests_and_hidden_reasoning(monkeypatch):
+    import io
+    import json
+
+    requests = []
+
+    def local(req, timeout):
+        requests.append((req.full_url, req.get_header("Content-type"), timeout, json.loads(req.data)))
+        if req.full_url.endswith("/embed"):
+            return io.BytesIO(b'{"embeddings":[[0.1]]}')
+        return io.BytesIO(b'{"message":{"content":"<think>private\\ntext</think> Leo [F1]. "}}')
+
+    monkeypatch.setattr(rag.urllib.request, "urlopen", local)
+    assert rag._embed(["Lagna"]) == [[0.1]]
+    assert rag._llm("quote", "Lagna?", 7) == "Leo [F1]."
+    assert requests == [
+        (rag.OLLAMA + "/api/embed", "application/json", 120, {"model": rag.EMBED_MODEL, "input": ["Lagna"]}),
+        (
+            rag.OLLAMA + "/api/chat",
+            "application/json",
+            7,
+            {
+                "model": rag.LLM_MODEL,
+                "stream": False,
+                "think": False,
+                "options": {"temperature": 0.2},
+                "messages": [{"role": "system", "content": "quote"}, {"role": "user", "content": "Lagna?"}],
+            },
+        ),
+    ]
+
+
+def test_bilingual_prompt_keeps_evidence_separate():
+    facts = [{"id": "F1", "en": "Leo", "hi": "सिंह"}]
+    passages = [{"id": "r", "text_en": "Sun", "text_hi": "सूर्य", "cite": "book"}]
+    for lang, label, sign, planet in [
+        ("en", "simple English", "Leo", "Sun"),
+        ("hi", "Hindi (Devanagari)", "सिंह", "सूर्य"),
+    ]:
+        system, user = rag._prompt("Lagna?", facts, passages, lang)
+        assert label in system and "NO_SOURCE" in system
+        assert user == f"FACTS:\n[F1] {sign}\n\nPASSAGES:\n[r] {planet} (source: book)\n\nQUESTION: Lagna?"
+
+
+def test_safe_verse_metadata_and_exclusions(monkeypatch):
+    verse = dict(id="v1", text="Mars in Aries", work="Work", edition="Ed", chapter="3", verse="2")
+    monkeypatch.setattr(
+        rag.corpus_mod,
+        "load",
+        lambda: [verse, dict(verse, id="v2", text="Mars [F1]"), dict(verse, id="v3", work="Injury")],
+    )
+    docs = rag.documents()
+    assert [d for d in docs if d["kind"] == "verse"] == [
+        dict(
+            id="v1",
+            kind="verse",
+            title="Work",
+            text_hi="Mars in Aries",
+            text_en="Mars in Aries",
+            cite="Work (Ed), अध्याय 3, श्लोक 2",
+            checked="text",
+            search="Mars in Aries",
+        )
+    ]
+    for doc in docs[:-1]:
+        rule = rules()[doc["id"]]
+        assert doc["kind"] == "rule" and doc["title"] == rule["title_hi"]
+        assert doc["checked"] == rule["checked"]
+        assert doc["cite"] == rag.citation(rule)
+        assert doc["search"] == " ".join(
+            rule[k] for k in ("keys", "title_hi", "title_en", "text_hi", "text_en")
+        )
+        for key in ["text_hi", "text_en"]:
+            assert doc[key] == rule[key]
+
+
+def test_chart_evidence_preserves_dates_signs_and_polarity(chart_1990):
+    rows = rag.facts(chart_1990, datetime(2026, 12, 28, tzinfo=UTC))
+    assert [f["id"] for f in rows] == [f"F{i}" for i in range(1, 16)]
+    assert [f["rule"] for f in rows[:3]] == ["method-houses", "method-lahiri", "bhava-meanings"]
+    assert rows[0]["en"] == "The Lagna is Leo"
+    assert rows[1]["hi"] == "चंद्र राशि वृषभ, नक्षत्र रोहिणी पद 2"
+    assert rows[2]["en"] == "Sun in Cancer, house 12"
+    assert rows[6]["en"] == "Jupiter in Cancer, house 12, exalted"
+    assert rows[6]["rule"] == "dignity"
+    assert rows[8]["hi"] == "शनि धनु राशि में, 5वें भाव में, वक्री"
+    assert rows[11]["en"] == (
+        "Current Mahadasha Jupiter (2020-09-14 to 2036-09-14), Antardasha Mercury until 2027-08-22"
+    )
+    assert rows[12]["en"].startswith("None of the checked yogas")
+    assert rows[13]["en"] == (
+        "Manglik: Mars is in house 9 from the Lagna and 12 from the Moon; Mars is in its own or exaltation sign"
+    )
+    assert rows[14]["en"] == (
+        "No Sade Sati now; the next Sade Sati is 2027-06-03 to 2034-07-13 "
+        "(Saturn in Aries, Taurus, Gemini); Saturn is now in Pisces"
+    )

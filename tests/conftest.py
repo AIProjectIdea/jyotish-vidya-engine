@@ -34,3 +34,14 @@ def synthetic(lagna_sign: int, signs: dict[str, int]) -> kundli.Kundli:
     for p in ("sun", "moon", "mars", "mercury", "jupiter", "venus", "saturn", "rahu", "ketu"):
         k.planets[p] = kundli._placement(p, defaults[p] * 30 + 15.0, lagna_sign)
     return k
+
+
+@pytest.fixture(scope="module")
+def assistant_clock():
+    from jyotish_vidya import doshas, rag
+    from reference_time import ReferenceTime, scan_saturn
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(rag, "datetime", ReferenceTime)
+        patch.setattr(doshas, "_scan_saturn", scan_saturn)
+        yield

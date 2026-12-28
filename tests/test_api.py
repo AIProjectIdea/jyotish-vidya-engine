@@ -40,7 +40,7 @@ def test_bad_input_is_rejected():
     assert client.post("/api/kundli", json=BIRTH | {"lat": 80}).status_code == 422
 
 
-def test_match_panchang_rashifal_ask():
+def test_match_panchang_rashifal_ask(assistant_clock):
     m = client.post("/api/match", json={"bride": BIRTH, "groom": BIRTH | {"date": "1988-02-10"}}).json()
     assert 0 <= m["total"] <= 36 and "manglik" in m
     p = client.get("/api/panchang", params={"lat": 28.6139, "lon": 77.209, "day": "2026-12-28"}).json()
@@ -55,6 +55,6 @@ def test_match_panchang_rashifal_ask():
     assert a["mode"] == "rule-only" and "[" in a["answer"]
 
 
-def test_unsupported_question():
+def test_unsupported_question(assistant_clock):
     body = client.post("/api/ask", json={"question": "Which house should I buy?", "birth": BIRTH}).json()
     assert body["mode"] == "no-source" and body["facts"] == body["sources"] == []
