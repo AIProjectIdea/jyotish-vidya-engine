@@ -1,0 +1,116 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Read|Glob|LS|read_file|list_dir",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "py",
+            "args": [
+              "-I",
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/mcp-hub-hook.py",
+              "graphify-read"
+            ],
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|Grep|run_terminal_command|grep",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "py",
+            "args": [
+              "-I",
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/mcp-hub-hook.py",
+              "graphify-search"
+            ],
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|apply_patch|search_replace|Bash|run_terminal_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "py",
+            "args": [
+              "-I",
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/graph-gate.py",
+              "--agent",
+              "grok"
+            ],
+            "timeout": 220,
+            "failClosed": true
+          }
+        ]
+      },
+      {
+        "matcher": "Read|Grep|Bash|read_file|run_terminal_command|grep",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "py",
+            "args": [
+              "-I",
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/mcp-hub-hook.py",
+              "graphsnip-nudge"
+            ],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "py",
+            "args": [
+              "-I",
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/mcp-hub-hook.py",
+              "session-start"
+            ],
+            "timeout": 90
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "py",
+            "args": [
+              "-I",
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/mcp-hub-hook.py",
+              "first-prompt"
+            ],
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "py",
+            "args": [
+              "-I",
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/mcp-hub-hook.py",
+              "session-start"
+            ],
+            "timeout": 90
+          }
+        ]
+      }
+    ]
+  }
+}

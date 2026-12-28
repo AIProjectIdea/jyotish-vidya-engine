@@ -1,0 +1,8 @@
+{
+  "hub": "main",
+  "servers": [
+    "graphify",
+    "graphsnip",
+    "context7"
+  ]
+}

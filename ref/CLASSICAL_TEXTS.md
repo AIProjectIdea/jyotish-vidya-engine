@@ -1,5 +1,7 @@
 # Classical Jyotish Texts — Free / Public Sources
 
+> **Copyright note (28 Dec 2026):** an Archive.org upload is not a licence. Most English and Hindi translations listed here are still in copyright. Only public-domain editions may go into the corpus; see docs/sources.md.
+
 Primary sources for rule encoding. Always prefer original or well-known translations and note the edition.
 
 ## Foundational

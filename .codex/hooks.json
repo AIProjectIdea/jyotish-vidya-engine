@@ -1,0 +1,91 @@
+{
+  "description": "mcp-hub graph-first gate: query Graphify and GraphSnip before source reads.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Read|Glob|ReadFile",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I .claude/hooks/mcp-hub-hook.py graphify-read --codex",
+            "commandWindows": "py -I .claude/hooks/mcp-hub-hook.py graphify-read --codex",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|Grep|shell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I .claude/hooks/mcp-hub-hook.py graphify-search --codex",
+            "commandWindows": "py -I .claude/hooks/mcp-hub-hook.py graphify-search --codex",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|apply_patch|search_replace|Bash|run_terminal_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I .claude/hooks/graph-gate.py",
+            "commandWindows": "py -I .claude/hooks/graph-gate.py",
+            "timeout": 220
+          }
+        ]
+      },
+      {
+        "matcher": "Read|Grep|Bash|shell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I .claude/hooks/mcp-hub-hook.py graphsnip-nudge --codex",
+            "commandWindows": "py -I .claude/hooks/mcp-hub-hook.py graphsnip-nudge --codex",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I .claude/hooks/mcp-hub-hook.py session-start",
+            "commandWindows": "py -I .claude/hooks/mcp-hub-hook.py session-start",
+            "timeout": 90,
+            "additionalContextLimit": 24000
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I .claude/hooks/mcp-hub-hook.py first-prompt",
+            "commandWindows": "py -I .claude/hooks/mcp-hub-hook.py first-prompt",
+            "timeout": 60,
+            "additionalContextLimit": 24000
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I .claude/hooks/mcp-hub-hook.py session-start",
+            "commandWindows": "py -I .claude/hooks/mcp-hub-hook.py session-start",
+            "timeout": 90,
+            "additionalContextLimit": 24000
+          }
+        ]
+      }
+    ]
+  }
+}

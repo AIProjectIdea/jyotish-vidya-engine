@@ -1,0 +1,17 @@
+# graphsnip local data (ledger, dashboard)
+.graphsnip/
+
+# the local code graph (built on each machine, never committed)
+graphify-out/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# ephemeris and the owner's corpus live outside the repo (JYOTISH_DATA_DIR), never here
+*.bsp
+data/

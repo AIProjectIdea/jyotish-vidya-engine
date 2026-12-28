@@ -1,0 +1,5 @@
+# graphsnip:begin
+[mcp_servers.graphsnip]
+command = "graphsnip"
+args = ["serve", "--root", "."]
+# graphsnip:end

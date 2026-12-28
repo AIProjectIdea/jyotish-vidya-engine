@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ज्योतिष विद्या — पंचांग, कुंडली, मिलान</title>
+<meta name="description" content="मुफ़्त हिंदी पंचांग, जन्म कुंडली, कुंडली मिलान और राशिफल — हर बात का शास्त्रीय स्रोत साथ में।">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="om">ॐ</span> <span data-t="brand">ज्योतिष विद्या</span></div>
+  <div class="lang" role="group" aria-label="language">
+    <button data-lang="hi" class="on">हिंदी</button><button data-lang="hinglish">Hinglish</button><button data-lang="en">EN</button>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button data-tab="panchang" class="on" data-t="tab_panchang">पंचांग</button>
+  <button data-tab="match" data-t="tab_match">कुंडली मिलान</button>
+  <button data-tab="kundli" data-t="tab_kundli">जन्म कुंडली</button>
+  <button data-tab="rashifal" data-t="tab_rashifal">राशिफल</button>
+  <button data-tab="ask" data-t="tab_ask">पूछें</button>
+</nav>
+
+<main>
+  <!-- PANCHANG -->
+  <section id="panchang" class="tab on">
+    <div class="card row">
+      <label><span data-t="city">शहर</span><input id="p-place" class="place" autocomplete="off" value="दिल्ली"></label>
+      <label><span data-t="date">तारीख</span><input id="p-date" type="date"></label>
+      <button id="p-go" class="go" data-t="show">देखें</button>
+    </div>
+    <div id="p-out"></div>
+  </section>
+
+  <!-- MATCH -->
+  <section id="match" class="tab">
+    <div class="two">
+      <div class="card"><h3 data-t="bride">कन्या</h3><div class="birth" data-id="bride"></div></div>
+      <div class="card"><h3 data-t="groom">वर</h3><div class="birth" data-id="groom"></div></div>
+    </div>
+    <button id="m-go" class="go wide" data-t="match_go">गुण मिलान करें</button>
+    <div id="m-out"></div>
+  </section>
+
+  <!-- KUNDLI -->
+  <section id="kundli" class="tab">
+    <div class="card"><div class="birth" data-id="self"></div>
+      <label class="tick"><input type="checkbox" id="k-remember"> <span data-t="remember">इस डिवाइस पर याद रखें (सर्वर पर कुछ नहीं रखा जाता)</span></label>
+      <button id="k-go" class="go wide" data-t="make_kundli">कुंडली बनाएँ</button>
+    </div>
+    <div id="k-out"></div>
+  </section>
+
+  <!-- RASHIFAL -->
+  <section id="rashifal" class="tab">
+    <div class="card">
+      <div id="r-signs" class="signs"></div>
+      <div class="seg" id="r-period">
+        <button data-p="daily" class="on" data-t="daily">आज</button><button data-p="weekly" data-t="weekly">सप्ताह</button><button data-p="monthly" data-t="monthly">माह</button>
+      </div>
+    </div>
+    <div id="r-out"></div>
+  </section>
+
+  <!-- ASK -->
+  <section id="ask" class="tab">
+    <div class="card">
+      <p class="muted" data-t="ask_intro">अपनी कुंडली के बारे में पूछें। हर उत्तर के साथ उसका स्रोत दिखेगा; जो स्रोत नहीं है, वह कहा नहीं जाएगा।</p>
+      <p id="a-chart" class="muted"></p>
+      <textarea id="a-q" rows="3" maxlength="500"></textarea>
+      <div class="chips" id="a-examples"></div>
+      <button id="a-go" class="go wide" data-t="ask_go">पूछें</button>
+    </div>
+    <div id="a-out"></div>
+  </section>
+</main>
+
+<footer>
+  <p data-t="footer">गणना: नासा JPL DE440s, लाहिड़ी अयनांश। ज्योतिष परंपरागत विद्या है; स्वास्थ्य, धन, कानून या विवाह के बड़े निर्णय केवल इसके आधार पर न लें।</p>
+  <p><a href="/api/docs">API</a> · <a href="#" id="privacy-link" data-t="privacy">गोपनीयता</a></p>
+</footer>
+
+<dialog id="gate">
+  <h2 data-t="gate_title">आपका स्वागत है</h2>
+  <p data-t="gate_text">यह सेवा केवल 18 वर्ष या उससे अधिक आयु के लोगों के लिए है। आपकी जन्म तिथि केवल गणना के लिए भेजी जाती है और कहीं संग्रहीत नहीं की जाती।</p>
+  <label class="tick"><input type="checkbox" id="gate-ok"> <span data-t="gate_ok">मैं 18 वर्ष या उससे अधिक का/की हूँ और ऊपर की बात समझता/समझती हूँ</span></label>
+  <button id="gate-go" class="go wide" disabled data-t="continue">आगे बढ़ें</button>
+</dialog>
+
+<dialog id="privacy">
+  <h2 data-t="privacy">गोपनीयता</h2>
+  <p data-t="privacy_text">कोई खाता नहीं, कोई ट्रैकिंग नहीं। जन्म विवरण केवल एक गणना के लिए भेजा जाता है और सर्वर पर न रखा जाता है, न लॉग किया जाता है। "याद रखें" चुनने पर वह केवल आपके फ़ोन/ब्राउज़र में रहता है; उसे यहाँ से मिटा सकते हैं।</p>
+  <button id="forget" class="go" data-t="forget">मेरा सहेजा विवरण मिटाएँ</button>
+  <button id="privacy-close" class="go ghost" data-t="close">बंद करें</button>
+</dialog>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

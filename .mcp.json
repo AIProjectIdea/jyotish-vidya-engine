@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "graphsnip": {
+      "command": "graphsnip",
+      "args": [
+        "serve",
+        "--root",
+        "."
+      ]
+    }
+  }
+}
