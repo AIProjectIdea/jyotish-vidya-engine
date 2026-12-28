@@ -9,8 +9,11 @@ Checked against Swiss Ephemeris: tests/test_ephemeris.py (fixtures) and docs/ver
 
 from __future__ import annotations
 
+import hashlib
 import math
 import os
+import tempfile
+import urllib.request
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import lru_cache
@@ -40,11 +43,10 @@ def data_dir() -> Path:
 
 @lru_cache(maxsize=1)
 def _sky():
-    folder = data_dir()
-    folder.mkdir(parents=True, exist_ok=True)
+    folder = ensure_ephemeris().parent
     load = Loader(str(folder), verbose=False)
     ts = load.timescale(builtin=True)
-    eph = load(EPHEMERIS_FILE)  # downloaded once from JPL if missing
+    eph = load(EPHEMERIS_FILE)
     return ts, eph
 
 
@@ -153,7 +155,33 @@ def all_bodies(t) -> dict[str, Body]:
     return {p: body(p, t) for p in PLANETS}
 
 
-def ensure_ephemeris() -> Path:
-    """Download the JPL file now (the first chart would otherwise do it). Returns its path."""
-    _sky()
-    return data_dir() / EPHEMERIS_FILE
+DE440S_BYTES = 32_726_016
+DE440S_SHA256 = "c1c7feeab882263fc493a9d5a5b2ddd71b54826cdf65d8d17a76126b260a49f2"
+
+
+def ensure_ephemeris(progress=None) -> Path:
+    """Publish only a complete JPL file. Report downloaded and expected bytes."""
+    path = data_dir() / EPHEMERIS_FILE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.is_file() and path.stat().st_size == DE440S_BYTES:
+        return path
+
+    url = Loader(str(path.parent)).build_url(EPHEMERIS_FILE)
+    digest = hashlib.sha256()
+    with tempfile.NamedTemporaryFile(dir=path.parent, suffix=".part", delete=False) as tmp:
+        part = Path(tmp.name)
+    try:
+        with urllib.request.urlopen(url, timeout=60) as response, part.open("wb") as output:
+            while chunk := response.read(256 * 1024):
+                output.write(chunk)
+                digest.update(chunk)
+                if output.tell() > DE440S_BYTES:
+                    raise OSError("Unexpected DE440s length")
+                if progress:
+                    progress(output.tell(), DE440S_BYTES)
+        if part.stat().st_size != DE440S_BYTES or digest.hexdigest() != DE440S_SHA256:
+            raise OSError("Incomplete or invalid DE440s download")
+        part.replace(path)
+    finally:
+        part.unlink(missing_ok=True)
+    return path

@@ -13,6 +13,39 @@ A Hindi-first Vedic astrology (Jyotish) engine and web app. Every answer shows w
 
 No signup, no ads, and birth data is never stored. Hindi, Hinglish and English.
 
+## Windows quick start (64-bit Intel or AMD)
+
+Extract the whole folder to a writable location. Double-click **start.bat** with
+internet access the first time. Windows may ask you to confirm the unsigned file.
+Setup installs a private uv and Python 3.11 environment, then shows progress for
+the 32.7 MB JPL file. The Hindi page opens at http://127.0.0.1:8077/.
+Keep the window open while using the app. Press Ctrl+C there to stop.
+
+Double-click **start.bat** again to work offline. Keep the folder, its hidden
+environment and the user's JPL cache in place. Moving the folder or changing
+`pyproject.toml` requires another online setup. If setup stops, check the
+connection and disk space, then double-click again.
+
+**Optional local models.** Answers already work with cited rules. For a local
+writing model and semantic search, double-click **get-model.bat**. If Ollama is
+missing, install it from the Windows page that opens, start it and double-click
+**get-model.bat** again. Allow at least 4 GB for Ollama plus about 10.5 GB for
+qwen3:14b (9.3 GB) and bge-m3 (1.2 GB). Only missing models are pulled.
+Open the Ask tab to refresh status. The banner checks installed models.
+Each answer shows whether it used the model or fell back to cited rules.
+
+### Windows release checklist
+
+- In a clean Windows Sandbox without Python, uv or Ollama, extract into a path
+  with spaces. Try offline first and check for Hindi and English recovery text.
+- Reconnect and double-click start.bat. Confirm JPL percent and MB, Hindi page,
+  rule-only answers with citations and the optional download size.
+- Double-click again while running. Confirm the same app opens. Stop it,
+  disconnect, restart and calculate a chart. No installer should run.
+- With a different program listening on 8077, check the bilingual busy message.
+- Reconnect and run get-model.bat. Check the Ollama offer, progress and updated
+  status on Ask without restarting the app. Repeat with both models installed.
+
 ## Run it on this PC
 ```
 uv venv --python 3.11 .venv

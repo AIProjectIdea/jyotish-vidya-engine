@@ -15,3 +15,5 @@ __pycache__/
 # ephemeris and the owner's corpus live outside the repo (JYOTISH_DATA_DIR), never here
 *.bsp
 data/
+
+.uv/

@@ -53,3 +53,54 @@ def test_match_panchang_rashifal_ask():
     )
     a = client.post("/api/ask", json={"question": "क्या मैं मांगलिक हूँ?", "birth": BIRTH, "use_llm": False}).json()
     assert a["mode"] == "rule-only" and "[" in a["answer"]
+
+
+def test_model_status_checks_installed_tags(monkeypatch):
+    import io
+    import json
+
+    from jyotish_vidya import rag
+
+    monkeypatch.setattr(rag, "LLM_MODEL", "qwen3:14b")
+    monkeypatch.setattr(rag, "EMBED_MODEL", "bge-m3")
+    tags = []
+
+    def get(url, timeout):
+        assert url.endswith("/api/tags") and timeout <= 2
+        if tags is None:
+            raise ConnectionRefusedError
+        return io.BytesIO(json.dumps({"models": [{"name": tag} for tag in tags]}).encode())
+
+    monkeypatch.setattr(rag.urllib.request, "urlopen", get)
+    for tags, active, size in [
+        (None, False, 10.5),
+        ([], False, 10.5),
+        (["bge-m3:latest"], False, 9.3),
+        (["qwen3:14b"], True, 1.2),
+        (["qwen3:14b", "bge-m3:latest"], True, 0),
+    ]:
+        status = client.get("/api/model").json()
+        assert status["in_use"] is active
+        assert status["size_gb"] == size
+        assert status["reachable"] == (tags is not None)
+    assert client.post("/api/model").status_code == 405
+
+
+def test_offline_hindi_start(monkeypatch):
+    import socket
+
+    from jyotish_vidya import ephemeris
+
+    def offline(*args, **kwargs):
+        raise AssertionError("unexpected network connection")
+
+    monkeypatch.setattr(socket, "create_connection", offline)
+    ephemeris._sky.cache_clear()
+    assert ephemeris.ensure_ephemeris().exists()
+    assert ephemeris.timescale()
+    page = client.get("/").text
+    assert '<html lang="hi">' in page and 'id="model-status"' in page
+    script = client.get("/static/app.js").text
+    assert "/api/model" in script and "get-model.bat" in script
+    for asset in (page, script, client.get("/static/style.css").text):
+        assert "https://" not in asset and "http://" not in asset

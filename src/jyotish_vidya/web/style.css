@@ -49,3 +49,4 @@ details{margin:4px 0}summary{cursor:pointer}
 footer{max-width:980px;margin:20px auto;padding:12px;font-size:13px;color:var(--muted);text-align:center}
 dialog{border:0;border-radius:14px;max-width:440px;padding:18px;box-shadow:0 10px 40px #0004}dialog::backdrop{background:#2b1a0799}
 .spin{padding:20px;text-align:center;color:var(--muted)}
+#model-status{font-size:.9rem;color:var(--deep);margin:0 0 12px;overflow-wrap:anywhere}
