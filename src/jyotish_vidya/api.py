@@ -91,6 +91,11 @@ def health() -> dict:
     return {"ok": True, "rules": len(rules()), "corpus": corpus.listing()}
 
 
+@app.get("/api/model")
+def model() -> dict:
+    return rag.model_status()
+
+
 @app.get("/api/places")
 def place_search(q: str = Query(min_length=1, max_length=40)) -> list[dict]:
     return places.search(q)

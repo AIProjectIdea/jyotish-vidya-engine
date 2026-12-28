@@ -3,6 +3,12 @@
 // browser's localStorage only when the user ticks "remember".
 
 const T = {
+  model_on: ["उत्तर के लिए स्थानीय मॉडल चालू है।", "Jawab ke liye local model chalu hai.", "Local writing model is on."],
+  model_off: ["स्थानीय मॉडल बंद है। उत्तर नियमों से मिलेंगे।", "Local model band hai. Jawab niyamon se milenge.", "Local writing model is off. Answers use rules."],
+  model_unknown: ["मॉडल की स्थिति नहीं मिली।", "Model ki sthiti nahin mili.", "Model status unavailable."],
+  optional: ["वैकल्पिक डाउनलोड", "Vaikalpik download", "Optional download"],
+  ollama_space: ["Ollama के लिए कम से कम 4 GB अतिरिक्त जगह", "Ollama ke liye kam se kam 4 GB aur", "allow at least 4 GB extra for Ollama"],
+  double_click: ["get-model.bat पर डबल-क्लिक करें।", "get-model.bat par double-click karein.", "Double-click get-model.bat."],
   brand: ["ज्योतिष विद्या", "Jyotish Vidya", "Jyotish Vidya"],
   tab_panchang: ["पंचांग", "Panchang", "Panchang"], tab_match: ["कुंडली मिलान", "Kundli Milan", "Matching"],
   tab_kundli: ["जन्म कुंडली", "Janam Kundli", "Birth chart"], tab_rashifal: ["राशिफल", "Rashifal", "Horoscope"],
@@ -122,7 +128,25 @@ document.addEventListener("click", async (event) => {
 });
 
 // ---------- language ----------
+async function refreshModel() {
+  const line = $("#model-status");
+  try {
+    const status = await api("/api/model");
+    const parts = [t(status.in_use ? "model_on" : "model_off")];
+    if (status.missing.length) {
+      const size = status.size_gb == null ? "" : ` (${status.size_gb} GB)`;
+      parts.push(`${t("optional")} — ${status.missing.join(" + ")}${size}.`);
+      if (!status.reachable) parts.push(t("ollama_space") + ".");
+      parts.push(t("double_click"));
+    }
+    line.textContent = parts.join(" ");
+  } catch {
+    line.textContent = t("model_unknown");
+  }
+}
+
 function applyLang() {
+  refreshModel();
   document.documentElement.lang = lang === "en" ? "en" : "hi";
   $$("[data-t]").forEach((el) => { el.textContent = t(el.dataset.t); });
   $$(".lang button").forEach((b) => b.classList.toggle("on", b.dataset.lang === lang));
@@ -137,6 +161,7 @@ function rerender() { Object.values(rerenders).forEach((f) => f && f()); }
 $$(".tabs button").forEach((b) => b.addEventListener("click", () => {
   $$(".tabs button").forEach((x) => x.classList.toggle("on", x === b));
   $$(".tab").forEach((s) => s.classList.toggle("on", s.id === b.dataset.tab));
+  if (b.dataset.tab === "ask") refreshModel();
   if (b.dataset.tab === "rashifal" && !$("#r-out").innerHTML) loadRashifal();
 }));
 

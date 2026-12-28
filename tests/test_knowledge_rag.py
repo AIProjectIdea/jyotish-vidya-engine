@@ -92,3 +92,22 @@ def test_corpus_refuses_copyrighted_and_splits_verses(tmp_path, monkeypatch):
     assert out["chunks"] == 2
     items = corpus.load()
     assert [(c["chapter"], c["verse"]) for c in items] == [("1", "1"), ("1", "2")]
+
+
+def test_retrieval_without_ollama_matches_keyword_search(monkeypatch):
+    rag.reload()
+    monkeypatch.setattr(rag, "_embed", lambda texts: None)
+    assert rag.retrieve("manglik") == rag.retrieve("manglik", semantic=False)
+    rag.reload()
+
+
+def test_embeddings_retry_failure_and_cache_success(monkeypatch):
+    rag.reload()
+    attempts = iter([None, [[1.0]]])
+    monkeypatch.setattr(rag, "_embed", lambda texts: next(attempts))
+    try:
+        assert rag._embeddings() is None
+        assert rag._embeddings() == [[1.0]]
+        assert rag._embeddings() == [[1.0]]
+    finally:
+        rag.reload()

@@ -19,6 +19,7 @@ import urllib.request
 from collections import Counter
 from datetime import UTC, datetime
 from functools import lru_cache
+from http.client import HTTPException
 
 from . import dasha, doshas, yogas
 from .constants import NAKSHATRAS, PLANET_NAMES, SIGNS
@@ -133,6 +134,7 @@ def documents() -> list[dict]:
 class BM25:
     def __init__(self, docs: list[dict], k1: float = 1.4, b: float = 0.75):
         self.docs = docs
+        self.embeddings = None
         self.by_id = {d["id"]: d for d in docs}
         self.tok = [tokens(d["search"]) for d in docs]
         self.avg = sum(map(len, self.tok)) / max(1, len(self.tok))
@@ -182,7 +184,27 @@ def source_record(cid: str) -> dict | None:
 
 def reload() -> None:
     _index.cache_clear()
-    _embeddings.cache_clear()
+
+
+def model_status() -> dict:
+    """Inspect installed tags without loading a model or sending user data."""
+    installed = set()
+    try:
+        with urllib.request.urlopen(f"{OLLAMA}/api/tags", timeout=1) as response:
+            installed = {item["name"].removesuffix(":latest") for item in json.load(response)["models"]}
+        reachable = True
+    except (OSError, HTTPException, ValueError, KeyError, TypeError, AttributeError):
+        reachable = False
+
+    sizes = {"qwen3:14b": 9.3, "bge-m3": 1.2}
+    missing = [m for m in (LLM_MODEL, EMBED_MODEL) if m.removesuffix(":latest") not in installed]
+    names = [m.removesuffix(":latest") for m in missing]
+    return {
+        "reachable": reachable,
+        "in_use": LLM_MODEL not in missing,
+        "missing": missing,
+        "size_gb": sum(sizes[m] for m in names) if all(m in sizes for m in names) else None,
+    }
 
 
 def _post(path: str, payload: dict, timeout: float) -> dict:
@@ -200,9 +222,11 @@ def _embed(texts: list[str]) -> list[list[float]] | None:
         return None
 
 
-@lru_cache(maxsize=1)
 def _embeddings():
-    return _embed([d["search"][:2000] for d in _index().docs])
+    idx = _index()
+    if idx.embeddings is None:
+        idx.embeddings = _embed([d["search"][:2000] for d in idx.docs])
+    return idx.embeddings
 
 
 def _cos(a, b) -> float:
