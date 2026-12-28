@@ -22,7 +22,7 @@ from functools import lru_cache
 
 from . import dasha, doshas, yogas
 from .constants import NAKSHATRAS, PLANET_NAMES, SIGNS
-from .knowledge import CHECK_HI, citation, rules
+from .knowledge import CHECK_HI, NO_VERSE_LEVELS, citation, rules
 from .knowledge import corpus as corpus_mod
 from .kundli import Kundli
 
@@ -86,6 +86,11 @@ def documents() -> list[dict]:
                 "id": r["id"],
                 "kind": "rule",
                 "title": r["title_hi"],
+                "title_hi": r["title_hi"],
+                "title_en": r["title_en"],
+                "work": r["source"],
+                "locus_hi": r["locus"],
+                "locus_en": r["locus"],
                 "text_hi": r["text_hi"],
                 "text_en": r["text_en"],
                 "cite": citation(r),
@@ -94,15 +99,30 @@ def documents() -> list[dict]:
             }
         )
     for c in corpus_mod.load():
-        cite = f"{c['work']} ({c['edition']}), {c['chapter'] and 'अध्याय ' + c['chapter'] + ', '}श्लोक {c['verse']}"
+        work = f"{c['work']} ({c['edition']})"
+        hi, en = [], []
+        if c["chapter"]:
+            hi.append(f"अध्याय {c['chapter']}")
+            en.append(f"Chapter {c['chapter']}")
+        if c["verse"]:
+            hi.append(f"श्लोक {c['verse']}")
+            en.append(f"Verse {c['verse']}")
+        locus_hi = ", ".join(hi) or "क्रमांक उपलब्ध नहीं"
+        locus_en = ", ".join(en) or "Unnumbered passage"
         docs.append(
             {
                 "id": c["id"],
                 "kind": "verse",
                 "title": c["work"],
+                "title_hi": c["work"],
+                "title_en": c["work"],
+                "work": c["work"],
+                "edition": c["edition"],
+                "locus_hi": locus_hi,
+                "locus_en": locus_en,
                 "text_hi": c["text"],
                 "text_en": c["text"],
-                "cite": cite,
+                "cite": f"{work}, {locus_hi}",
                 "checked": "text",
                 "search": c["text"],
             }
@@ -113,6 +133,7 @@ def documents() -> list[dict]:
 class BM25:
     def __init__(self, docs: list[dict], k1: float = 1.4, b: float = 0.75):
         self.docs = docs
+        self.by_id = {d["id"]: d for d in docs}
         self.tok = [tokens(d["search"]) for d in docs]
         self.avg = sum(map(len, self.tok)) / max(1, len(self.tok))
         df = Counter(t for ts in self.tok for t in set(ts))
@@ -142,6 +163,21 @@ class BM25:
 @lru_cache(maxsize=1)
 def _index() -> BM25:
     return BM25(documents())
+
+
+def source_record(cid: str) -> dict | None:
+    """Look up the same passage used for retrieval, omitting internal search fields."""
+    doc = _index().by_id.get(cid)
+    if doc is None:
+        return None
+    record = doc.copy()
+    del record["search"]
+    level = doc["checked"]
+    record["checked_hi"] = CHECK_HI[level]
+    warn = level in NO_VERSE_LEVELS
+    record["note_hi"] = "इस बात के पीछे कोई जाँचा हुआ श्लोक नहीं है।" if warn else ""
+    record["note_en"] = "No verified verse supports this statement." if warn else ""
+    return record
 
 
 def reload() -> None:
@@ -315,7 +351,7 @@ def _prompt(question: str, fs: list[dict], passages: list[dict], lang: str) -> t
     return system, f"FACTS:\n{f_text}\n\nPASSAGES:\n{p_text}\n\nQUESTION: {question}"
 
 
-_CITE = re.compile(r"\[([A-Za-z0-9:\.\-]+)\]")
+_CITE = re.compile(r"\[([A-Za-z0-9०-९:\.\-]+)\]")
 
 
 def check_citations(text: str, allowed: set[str]) -> tuple[bool, list[str]]:
@@ -405,19 +441,11 @@ def answer(
     moment: datetime | None = None,
 ) -> dict:
     if _REFUSE.search(question):
-        r = rules()["disclaimer"]
         return {
             "answer": REFUSAL["hi" if lang == "hi" else "en"],
             "mode": "refused",
             "facts": [],
-            "sources": [
-                {
-                    "id": "disclaimer",
-                    "cite": citation(r),
-                    "checked": r["checked"],
-                    "checked_hi": CHECK_HI[r["checked"]],
-                }
-            ],
+            "sources": [source_record("disclaimer")],
             "rejected_draft_problems": [],
         }
     fs = facts(k, moment) if k else []
@@ -427,7 +455,7 @@ def answer(
         boost={f["rule"] for f in fs if related(question, f["hi"] + " " + f["en"])},
     )
     if "disclaimer" not in {p["id"] for p in passages}:
-        passages.append(next(d for d in _index().docs if d["id"] == "disclaimer"))
+        passages.append(_index().by_id["disclaimer"])
     allowed = {f["id"] for f in fs} | {p["id"] for p in passages}
     text, mode, problems = None, "rule-only", []
     if use_llm:
@@ -448,16 +476,7 @@ def answer(
     if text is None:
         text = _rule_only(question, fs, passages, lang)
     cited = set(_CITE.findall(text))
-    sources = [
-        {
-            "id": p["id"],
-            "cite": p["cite"],
-            "checked": p["checked"],
-            "checked_hi": CHECK_HI.get(p["checked"], "मूल पाठ"),
-        }
-        for p in passages
-        if p["id"] in cited
-    ]
+    sources = [source_record(p["id"]) for p in passages if p["id"] in cited]
     return {
         "answer": text,
         "mode": mode,
