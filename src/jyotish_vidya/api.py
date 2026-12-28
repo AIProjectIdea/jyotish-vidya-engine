@@ -166,6 +166,14 @@ def ask_endpoint(a: AskRequest, response: Response) -> dict:
     return rag.answer(a.question, k, lang="hi" if a.lang == "hi" else "en", use_llm=a.use_llm)
 
 
+@app.get("/api/source")
+def source_endpoint(id: str) -> dict:
+    record = rag.source_record(id)
+    if record is None:
+        raise HTTPException(404, "Unknown citation")
+    return record
+
+
 @app.get("/api/knowledge")
 def knowledge_endpoint() -> list[dict]:
     return [
