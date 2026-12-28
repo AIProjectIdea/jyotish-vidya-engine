@@ -35,3 +35,13 @@ def test_rashifal_daily_and_week():
     w = rashifal.span(1, date(2026, 12, 28), 7)
     assert w["end"] == "2027-01-03"
     assert not set(w["good_days"]) & set(w["careful_days"])
+
+
+def test_every_transit_line_is_safe():
+    from jyotish_vidya.guard import barred_outcome
+
+    for planet in rashifal.AREA:
+        for house in range(1, 13):
+            line = rashifal._line(planet, house)
+            for lang in ("en", "hi"):
+                assert not barred_outcome(line[lang]), line

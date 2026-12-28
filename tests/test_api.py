@@ -53,3 +53,8 @@ def test_match_panchang_rashifal_ask():
     )
     a = client.post("/api/ask", json={"question": "क्या मैं मांगलिक हूँ?", "birth": BIRTH, "use_llm": False}).json()
     assert a["mode"] == "rule-only" and "[" in a["answer"]
+
+
+def test_unsupported_question():
+    body = client.post("/api/ask", json={"question": "Which house should I buy?", "birth": BIRTH}).json()
+    assert body["mode"] == "no-source" and body["facts"] == body["sources"] == []

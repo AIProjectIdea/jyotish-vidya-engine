@@ -16,3 +16,10 @@ Language models invent planetary positions and classical references such as "BPH
 ## Consequences
 - The assistant "learns" Jyotish Vidya by adding rules and verses, not by training weights. Each addition is reviewable, cited and licensed.
 - Answers are short and sometimes plain. Fabrication is structurally blocked, and tests prove it (tests/test_knowledge_rag.py).
+
+## Amendment accepted 2026-12-28
+
+1. Refuse health, injury, lifespan, pregnancy, childbirth, investment, gambling and legal outcome questions before retrieval. Omit barred outcomes from indexed verses, chart replies and transit forecasts.
+2. Require each fact or passage to cover at least half the question's distinct content terms by inverse document frequency. Unseen terms carry maximum weight. BM25 and optional local embeddings rank eligible passages only. The disclaimer is reserved for refusals.
+3. With no eligible evidence, return `no-source` with empty facts and sources and skip Ollama. The model can also abstain with `NO_SOURCE`.
+4. Require a final citation and a matching complete sentence from each cited source. Only a computed fact can support a personal claim. A computed Manglik status may omit the explanation if polarity is preserved. Retry once, then quote eligible sources directly. This conservative check can reject valid paraphrases. Lexical matching alone cannot establish that a passage answers every aspect of a question.

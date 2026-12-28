@@ -5,4 +5,5 @@ Agents read this before every task, so keep it short: newest first, one line eac
 
 <!-- - YYYY-MM-DD: what was decided. Why: the reason. -->
 
+- 2026-12-28: Filter barred topics and require 50% weighted lexical coverage before ranking. Require complete cited sentences to prevent unsupported claims with valid IDs. See ADR 0002.
 - 2026-12-28: `make test-unit` is the test entry point. Lint stays in `scripts/check.sh`. The engine needs a command to run the existing tests.

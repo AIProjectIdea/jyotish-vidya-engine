@@ -22,6 +22,8 @@ from functools import lru_cache
 
 from . import dasha, doshas, yogas
 from .constants import NAKSHATRAS, PLANET_NAMES, SIGNS
+from .guard import CITE as _CITE
+from .guard import barred_outcome, check_support, normalize, refused_topic, sentences
 from .knowledge import CHECK_HI, citation, rules
 from .knowledge import corpus as corpus_mod
 from .kundli import Kundli
@@ -31,6 +33,9 @@ LLM_MODEL = os.environ.get("JYOTISH_LLM_MODEL", "qwen3:14b")
 EMBED_MODEL = os.environ.get("JYOTISH_EMBED_MODEL", "bge-m3")
 _TOKEN = re.compile(r"[^\s.,;:!?()\[\]{}\"'।॥\-/|]+")
 _STOP = {
+    *"which who should does do are am for how about explain tell current running mean chart kundli".split(),
+    *"main mai hoon hu hun hain kaun si sa mein".split(),
+    *"मैं मुझे हूँ हूं हैं कौन सी सा कुंडली कुण्डली बताएं बताइए अभी शुरू".split(),
     "the",
     "is",
     "a",
@@ -72,7 +77,12 @@ _STOP = {
 
 
 def tokens(text: str) -> list[str]:
-    return [t for t in (w.lower() for w in _TOKEN.findall(text)) if t not in _STOP and len(t) > 1]
+    aliases = {"yogas": "yoga", "yog": "yoga", "योगों": "योग", "भावों": "भाव"}
+    return [
+        aliases.get(t, t)
+        for t in _TOKEN.findall(normalize(text))
+        if t not in _STOP and (len(t) > 1 or t.isdigit())
+    ]
 
 
 # ---------------- documents ----------------
@@ -81,6 +91,8 @@ def tokens(text: str) -> list[str]:
 def documents() -> list[dict]:
     docs = []
     for r in rules().values():
+        if r["id"] == "disclaimer" or barred_outcome(r["text_hi"] + " " + r["text_en"]):
+            continue
         docs.append(
             {
                 "id": r["id"],
@@ -95,6 +107,8 @@ def documents() -> list[dict]:
         )
     for c in corpus_mod.load():
         cite = f"{c['work']} ({c['edition']}), {c['chapter'] and 'अध्याय ' + c['chapter'] + ', '}श्लोक {c['verse']}"
+        if refused_topic(c["text"] + " " + cite) or re.search(r"[\[\]]", c["text"]):
+            continue
         docs.append(
             {
                 "id": c["id"],
@@ -175,8 +189,26 @@ def _cos(a, b) -> float:
     return dot / (na * nb) if na and nb else 0.0
 
 
+def _relevant(query: str, candidates: list[list[str]]) -> list[int]:
+    """Measure coverage before ranking. Unseen terms have maximal weight."""
+    idx = _index()
+    unknown = math.log(2 * len(idx.docs) + 2)
+    weights = {t: idx.idf.get(t, unknown) for t in tokens(query)}
+    total = sum(weights.values())
+    if not total:
+        return []
+    return [
+        i
+        for i, words in enumerate(candidates)
+        if sum(weights[t] for t in weights.keys() & set(words)) / total >= 0.5
+    ]
+
+
 def retrieve(query: str, k: int = 6, boost: set[str] | None = None, semantic: bool = True) -> list[dict]:
     idx = _index()
+    eligible = _relevant(query, idx.tok)
+    if not eligible:
+        return []
     bm = idx.scores(query)
     top = max(bm) or 1.0
     score = [s / top for s in bm]
@@ -186,9 +218,7 @@ def retrieve(query: str, k: int = 6, boost: set[str] | None = None, semantic: bo
         if vecs and q:
             score = [0.5 * s + 0.5 * max(0.0, _cos(q[0], v)) for s, v in zip(score, vecs, strict=True)]
     boost = boost or set()
-    ranked = sorted(
-        range(len(idx.docs)), key=lambda i: -(score[i] + (0.35 if idx.docs[i]["id"] in boost else 0))
-    )
+    ranked = sorted(eligible, key=lambda i: -(score[i] + (0.35 if idx.docs[i]["id"] in boost else 0)))
     return [
         idx.docs[i] | {"score": round(score[i], 3)}
         for i in ranked[:k]
@@ -283,7 +313,7 @@ def facts(k: Kundli, moment: datetime | None = None) -> list[dict]:
         nxt = ss["next"]
         add(
             f"साढ़ेसाती अभी नहीं; अगली साढ़ेसाती {nxt['start']} से {nxt['end']} तक ({which_hi}); {now_hi}",
-            f"No Sade Sati now; the next one is {nxt['start']} to {nxt['end']} ({which_en}); {now_en}",
+            f"No Sade Sati now; the next Sade Sati is {nxt['start']} to {nxt['end']} ({which_en}); {now_en}",
             "sade-sati",
         )
     if ss["dhaiya"]:
@@ -300,9 +330,9 @@ Rules:
 - In Hindi, call the chart कुंडली.
 - End every sentence with one or more citations in square brackets, copied exactly: a fact id like [F3]
   or a passage id like [gochar-saturn]. No sentence without a citation.
-- If the material does not answer the question, say so in one sentence and cite [disclaimer].
+- If the material does not answer the question, reply only NO_SOURCE.
 - Be gentle and non-frightening; never sell remedies or gems; never predict death, illness or disaster.
-- Write in {lang}. 3 to 7 short sentences."""
+- Write in {lang}. Copy complete relevant source sentences exactly, placing citations before final punctuation."""
 
 
 def _prompt(question: str, fs: list[dict], passages: list[dict], lang: str) -> tuple[str, str]:
@@ -315,19 +345,20 @@ def _prompt(question: str, fs: list[dict], passages: list[dict], lang: str) -> t
     return system, f"FACTS:\n{f_text}\n\nPASSAGES:\n{p_text}\n\nQUESTION: {question}"
 
 
-_CITE = re.compile(r"\[([A-Za-z0-9:\.\-]+)\]")
-
-
 def check_citations(text: str, allowed: set[str]) -> tuple[bool, list[str]]:
     """Every sentence must carry at least one citation, and every citation must be allowed."""
     problems = []
-    sentences = [s.strip() for s in re.split(r"(?<=[.!?।])\s+", text.strip()) if s.strip()]
-    if not sentences:
+    parts = sentences(text)
+    if not parts:
         return False, ["empty answer"]
-    for s in sentences:
+    for s in parts:
         cites = _CITE.findall(s)
         if not cites:
             problems.append(f"no citation: {s[:60]}")
+        elif not s.rstrip("।॥.!? ").endswith("]") or not re.fullmatch(
+            r"(?:\[[A-Za-z0-9:.\-]+\]\s*)+[।॥.!?]*", s[s.index("[") :]
+        ):
+            problems.append("citations must end the sentence")
         for c in cites:
             if c not in allowed:
                 problems.append(f"unknown citation [{c}]")
@@ -353,41 +384,31 @@ def _llm(system: str, user: str, timeout: float) -> str | None:
         return None
 
 
-def related(question: str, text: str) -> bool:
-    """A word of the question (3+ letters) starts a word of the text, or the other way round."""
-    q = [t for t in tokens(question) if len(t) >= 3]
-    words = tokens(text)
-    return any(w.startswith(t) or (len(w) >= 3 and t.startswith(w)) for t in q for w in words)
+def _rule_only(fs: list[dict], passages: list[dict], lang: str) -> str:
+    stop = "।" if lang == "hi" else "."
+    return " ".join(
+        f"{sentence.rstrip('।॥.!?')} [{cid}]{stop}"
+        for cid, source in _sources(fs[:4], passages[:3], lang).items()
+        for sentence in sentences(source)
+    )
 
 
-def _rule_only(question: str, fs: list[dict], passages: list[dict], lang: str) -> str:
-    """An answer built only from facts and rules: always correct, never fluent."""
-    key = "hi" if lang == "hi" else "en"
-    stop = "।" if key == "hi" else "."
-
-    def cited(text: str, cid: str) -> list[str]:
-        parts = [s.strip().rstrip("।.!?") for s in re.split(r"(?<=[.!?।])\s+", text.strip()) if s.strip()]
-        return [f"{s} [{cid}]{stop}" for s in parts if s]
-
-    passage_ids = {p["id"] for p in passages}
-    lines: list[str] = []
-    chosen = [f for f in fs if related(question, f["hi"] + " " + f["en"])]
-    chosen += [f for f in fs if f["rule"] in passage_ids and f not in chosen]
-    for f in chosen[:4]:
-        lines += cited(f[key], f["id"])
-    for p in passages[:3]:
-        lines += cited(p["text_hi"] if key == "hi" else p["text_en"], p["id"])
-    return " ".join(lines)
+def _sources(fs: list[dict], passages: list[dict], lang: str) -> dict[str, str]:
+    return {f["id"]: f[lang] for f in fs} | {p["id"]: p["text_" + lang] for p in passages}
 
 
-# Questions the assistant does not answer (docs/VALIDATION.md: consumer-law, health-claim and
-# trust risk). It says so and points to a professional.
-_REFUSE = re.compile(
-    r"pregnan|garbh|गर्भ|प्रेग्नें|disease|illness|cancer|bimari|बीमार|रोग|इलाज|surgery|ऑपरेशन|death|maut|मृत्यु|"
-    r"मौत|die\b|stock|share market|शेयर|crypto|lottery|लॉटरी|satta|सट्टा|invest|निवेश|court case|मुकदमा|lawsuit|"
-    r"suicide|आत्महत्या",
-    re.I,
-)
+def _no_source(lang: str) -> dict:
+    return {
+        "answer": "इस प्रश्न का समर्थन करने वाला कोई स्रोत नहीं मिला।"
+        if lang == "hi"
+        else "No source supports this.",
+        "mode": "no-source",
+        "facts": [],
+        "sources": [],
+        "rejected_draft_problems": [],
+    }
+
+
 REFUSAL = {
     "hi": "इस सवाल का उत्तर यह सहायक नहीं देता: स्वास्थ्य, गर्भ, मृत्यु, निवेश या कानूनी मामलों में कृपया डॉक्टर, "
     "वकील या वित्तीय सलाहकार से बात करें। [disclaimer]",
@@ -404,7 +425,8 @@ def answer(
     timeout: float = 120.0,
     moment: datetime | None = None,
 ) -> dict:
-    if _REFUSE.search(question):
+    lang = "hi" if lang == "hi" else "en"
+    if refused_topic(question):
         r = rules()["disclaimer"]
         return {
             "answer": REFUSAL["hi" if lang == "hi" else "en"],
@@ -420,15 +442,17 @@ def answer(
             ],
             "rejected_draft_problems": [],
         }
-    fs = facts(k, moment) if k else []
-    passages = retrieve(
-        question,
-        k=6,
-        boost={f["rule"] for f in fs if related(question, f["hi"] + " " + f["en"])},
-    )
-    if "disclaimer" not in {p["id"] for p in passages}:
-        passages.append(next(d for d in _index().docs if d["id"] == "disclaimer"))
-    allowed = {f["id"] for f in fs} | {p["id"] for p in passages}
+    chart = facts(k, moment) if k else []
+    words = [tokens(f["hi"] + " " + f["en"]) for f in chart]
+    fs = [
+        chart[i]
+        for i in _relevant(question, words)
+        if not barred_outcome(chart[i]["hi"] + " " + chart[i]["en"])
+    ]
+    passages = retrieve(question, boost={f["rule"] for f in fs}, semantic=use_llm)
+    evidence = _sources(fs, passages, lang)
+    if not evidence:
+        return _no_source(lang)
     text, mode, problems = None, "rule-only", []
     if use_llm:
         system, user = _prompt(question, fs, passages, lang)
@@ -436,8 +460,12 @@ def answer(
             draft = _llm(system, user, timeout)
             if not draft:
                 break
-            ok, problems = check_citations(draft, allowed)
-            if ok:
+            if draft.strip() == "NO_SOURCE":
+                return _no_source(lang)
+            ok, problems = check_citations(draft, set(evidence))
+            supported, errors = check_support(draft, evidence)
+            problems.extend(errors)
+            if ok and supported:
                 text, mode = draft, f"llm:{LLM_MODEL}"
                 break
             user += (
@@ -446,7 +474,7 @@ def answer(
                 + ". Write it again: every sentence must end with an allowed citation."
             )
     if text is None:
-        text = _rule_only(question, fs, passages, lang)
+        text = _rule_only(fs, passages, lang)
     cited = set(_CITE.findall(text))
     sources = [
         {

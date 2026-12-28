@@ -24,10 +24,8 @@ Six of these cases are pinned in `tests/fixtures/swiss_ephemeris.json`. `tests/t
 | 8 Nov 2026, Delhi | Chaturdashi at sunrise, Amavasya from 11:28, Ashwin (amanta) = Kartik (purnimanta) | Diwali 2026 is 8 Nov (Kartik Amavasya) |
 
 ## Assistant
-`tests/test_knowledge_rag.py` proves:
-- an invented citation is rejected;
-- an uncited sentence is rejected;
-- the rule-only fallback cites only real ids;
-- health, death, money and pregnancy questions are refused.
+Run `make test-unit` for the Hindi, Hinglish and English question matrix, including the eight UI examples. The tests check the 0.5 weighted coverage threshold with and without embeddings, refusals, empty unsupported responses, invented and misused IDs, negation, dates, sign and house assignments, and the single retry. They also check both languages of the built-in rules and sample facts, screen an unsafe imported verse and scan all twelve houses for every forecast planet.
 
-A live run against qwen3:14b produced correct Sade Sati dates (2027-06-03 to 2034-07-13 for a Taurus Moon) and correct Manglik reasoning, with every sentence cited.
+Run `make test-mutation` to mutate `guard.py` and `rag.py`. At least 60% of all generated mutants must be killed. Untested mutants count against the score.
+
+A prior live run against qwen3:14b produced correct Sade Sati dates (2027-06-03 to 2034-07-13 for a Taurus Moon) and correct Manglik reasoning, with every sentence cited.

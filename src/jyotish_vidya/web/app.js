@@ -53,6 +53,7 @@ const T = {
   lucky: ["शुभ अंक / रंग", "Shubh ank / rang", "Lucky number / colour"], wait: ["गणना हो रही है…", "Ganana ho rahi hai…", "Calculating…"],
   error: ["कुछ गलत हुआ", "Kuch galat hua", "Something went wrong"], mode_llm: ["स्थानीय AI से लिखा, हर वाक्य जाँचा गया", "Local AI, har vaakya jaancha gaya", "Written by a local AI, every sentence checked"],
   mode_rule: ["केवल नियमों से बना उत्तर", "Sirf niyamon se", "Built from the rules alone"],
+  no_source: ["स्रोत नहीं मिला", "Srot nahin mila", "No supporting source"],
   refused: ["इस विषय पर उत्तर नहीं दिया जाता", "Is vishay par jawab nahin", "Not answered on this topic"],
 };
 const LANGS = ["hi", "hinglish", "en"];
@@ -311,11 +312,11 @@ $("#a-go").addEventListener("click", async () => {
   try {
     const r = await api("/api/ask", { question: q, birth: lastBirth, lang: hi() ? "hi" : "en" });
     const body = esc(r.answer).replace(/\[([A-Za-z0-9:.\-]+)\]/g, '<span class="cite">$1</span>');
-    const mode = r.mode === "refused" ? t("refused") : r.mode.startsWith("llm") ? t("mode_llm") : t("mode_rule");
+    const mode = r.mode === "no-source" ? t("no_source") : r.mode === "refused" ? t("refused") : r.mode.startsWith("llm") ? t("mode_llm") : t("mode_rule");
     const facts = r.facts.map((f) => `<li><span class="cite">${esc(f.id)}</span> ${esc(hi() ? f.hi : f.en)}</li>`).join("");
     const srcs = r.sources.map((s) => `<li><span class="cite">${esc(s.id)}</span> ${esc(s.cite)} <span class="lvl ${esc(s.checked)}">${esc((LVL[s.checked] || LVL.text)[LANGS.indexOf(lang)])}</span></li>`).join("");
     out.innerHTML = `<div class="card"><p class="answer">${body}</p><p class="muted">${esc(mode)}</p>
-      ${facts ? `<h3>${hi() ? "कुंडली के तथ्य" : "Chart facts"}</h3><ul>${facts}</ul>` : ""}<h3>${esc(t("sources"))}</h3><ul>${srcs}</ul></div>`;
+      ${facts ? `<h3>${hi() ? "कुंडली के तथ्य" : "Chart facts"}</h3><ul>${facts}</ul>` : ""}${srcs ? `<h3>${esc(t("sources"))}</h3><ul>${srcs}</ul>` : ""}</div>`;
   } catch (e) { fail(out, e); }
 });
 
