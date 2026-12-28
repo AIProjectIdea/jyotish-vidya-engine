@@ -1,0 +1,12 @@
+{
+  "runtime": ["Python 3.11+", "FastAPI", "Uvicorn", "Skyfield", "NumPy"],
+  "services": [
+    {"name": "Jyotish web app", "address": "http://127.0.0.1:8077", "purpose": "Local web UI and API"},
+    {"name": "Ollama", "address": "http://localhost:11434", "purpose": "Optional local writing and embedding models; configurable with JYOTISH_OLLAMA_URL"}
+  ],
+  "databases": [],
+  "external_apis": [
+    {"name": "PyPI JSON API", "address": "https://pypi.org/pypi/uv/0.8.22/json", "purpose": "Windows bootstrap obtains metadata and the download URL for the pinned uv wheel"}
+  ],
+  "external_downloads": ["NASA JPL DE440s ephemeris on first setup", "Python and project dependencies during environment setup", "Optional Ollama models via get-model.bat"]
+}

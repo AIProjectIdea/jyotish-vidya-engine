@@ -66,7 +66,7 @@ jyotish corpus add brihat-jataka.txt --work "Brihat Jataka" --edition "N. Chidam
 API docs: `/api/docs` while the server runs.
 
 ## Check
-`bash scripts/check.sh` runs lint and 58 tests on this PC. Add `--llm` to also ask the local model three questions. There are no GitHub Actions.
+`bash scripts/check.sh` runs lint and the test suite on this PC. Add `--llm` to also ask the local model three questions. There are no GitHub Actions.
 
 ## How it works
 ```mermaid
