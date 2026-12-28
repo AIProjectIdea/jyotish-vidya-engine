@@ -4,3 +4,5 @@ Agents read this before every task, so keep it short: newest first, one line eac
 20 lines. Move older lines to `decisions-archive.md` in this folder.
 
 <!-- - YYYY-MM-DD: what was decided. Why: the reason. -->
+
+- 2026-12-28: `make test-unit` is the test entry point. Lint stays in `scripts/check.sh`. The engine needs a command to run the existing tests.
