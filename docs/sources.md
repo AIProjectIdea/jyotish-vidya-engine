@@ -38,5 +38,6 @@ uses only Lagna and Moon for Manglik status. A one-sided result falls outside th
 two-Manglik balance rule. The answer gives no marriage verdict.
 
 Panchang facts use the selected civil date and local time, including the end date
-for a limb crossing midnight. City labels come from the built-in coordinate list.
+for a limb crossing midnight. Location labels come from the built-in coordinate
+list when coordinates match; otherwise they show the coordinates.
 The times come from the calculation. The linked rules explain the method or tradition.

@@ -9,9 +9,9 @@ A Hindi-first Vedic astrology (Jyotish) engine and web app. Every answer shows w
 - **Vimshottari Dasha**: Mahadasha, Antardasha and Pratyantar
 - **Yogas**: Pancha Mahapurusha, Gajakesari, Budhaditya, Chandra-Mangala, Kemadruma (with cancellation), Neecha Bhanga
 - **Rashifal**: daily, weekly and monthly, from the planets' real transits from the Moon sign
-- **पूछें (Ask)**: a chart-aware assistant on a local model. Each claim must match its cited chart fact, rule or verse. Unsupported questions receive a short reply with no sources.
+- **पूछें (Ask)**: ask about a chart or a displayed matching or panchang result. Chart answers can use a local model; matching and panchang answers use cited computed facts without model generation. Unsupported questions receive a short reply with no sources.
 
-No signup, no ads, and birth data is never stored. Hindi, Hinglish and English.
+No signup or ads. Birth data is not stored by the server; the optional “Remember on this device” setting stores it in the browser. Hindi, Hinglish and English.
 
 ## Windows quick start (64-bit Intel or AMD)
 
@@ -69,6 +69,13 @@ API docs: `/api/docs` while the server runs.
 `bash scripts/check.sh` runs lint and the test suite on this PC. Add `--llm` to also ask the local model three questions. There are no GitHub Actions.
 
 ## How it works
+For matching and panchang questions, the server recalculates the selected result
+from the submitted inputs. If a computed fact meets the relevance threshold, it
+returns deterministic cited sentences. Matching answers also include the score,
+doshas, exceptions and applicable evidence limits. Panchang facts are selected
+individually; questions naming a different date or city receive no source.
+
+Chart and general questions follow this path:
 ```mermaid
 flowchart LR
   B[Birth date, time, place] --> E[ephemeris.py<br/>Skyfield + JPL DE440s<br/>Lahiri ayanamsa]
