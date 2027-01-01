@@ -23,7 +23,7 @@ _CHAPTER = re.compile(r"^\s*(?:chapter|adhyaya|अध्याय)\s*[:.\-]?\s*(
 _NUMBER = r"([0-9०-९]+(?:\s*[-–]\s*[0-9०-९]+)?)"
 _START = re.compile(r"^" + _NUMBER + r"[.)॥|]\s+")
 _END = re.compile(r"(?:॥|।।|\|\|)\s*" + _NUMBER + r"\s*(?:॥|।।|\|\|)")
-_PAGE = re.compile(r"\[page ([0-9०-९]+|[ivxlcdm]+)\]", re.I)
+_PAGE = re.compile(r"\[page ((?:[0-9०-९]+|[ivxlcdm]+)(?: \(scan [1-9][0-9]*\))?|scan [1-9][0-9]*)\]", re.I)
 
 
 def folder() -> Path:
@@ -112,7 +112,8 @@ def split_verses(text: str, numbering: str = "start") -> list[dict]:
             offset = 0
             for m in _END.finditer(line):
                 append(line[offset : m.start()])
-                verse, kind = re.sub(r"\s+", "", m[1]).replace("–", "-"), "verse"
+                if kind != "note":
+                    verse, kind = re.sub(r"\s+", "", m[1]).replace("–", "-"), "verse"
                 flush()
                 verse, kind = "", "passage"
                 offset = m.end()

@@ -180,7 +180,7 @@ def test_import_and_check_again(book, manifest):
 
 
 def test_wellcome_staging(tmp_path, monkeypatch, manifest):
-    import fetch_brihat_jataka as fetcher
+    from scripts import fetch_brihat_jataka as fetcher
 
     catalogue = {"items": [{"locations": [{"url": "presentation"}]}]}
     scan = b"%PDF-fixture"
@@ -202,15 +202,16 @@ def test_wellcome_staging(tmp_path, monkeypatch, manifest):
     assert (folder / "scan.pdf").read_bytes() == scan
     result = corpus.add(folder / "book.txt", folder / "source.toml")
     assert result["verses"] == 236 and not result["warnings"]
-    assert corpus.load()[-1]["page"] == "236"
+    assert corpus.load()[-1]["page"] == "236 (scan 236)"
     (folder / "scan.pdf").write_bytes(b"wrong")
     with pytest.raises(ValueError, match="scan_sha256"):
         corpus.add(folder / "book.txt", folder / "source.toml")
     responses["pdf"] = b"%PDF-change"
     with pytest.raises(ValueError, match="scan_sha256"):
         fetcher.stage(tmp_path / "changed", folder / "source.toml")
-    with pytest.raises(ValueError, match="printed page"):
-        list(fetcher.pages(dict(items=canvases[1:])))
+    assert len(list(fetcher.pages(dict(items=canvases[1:])))) == 235
+    with pytest.raises(ValueError, match="OCR"):
+        list(fetcher.pages(dict(items=[dict(label="2")])))
 
 
 def test_invalid_vectors(monkeypatch):
@@ -245,3 +246,74 @@ def test_preserve_short_and_sentence_boundaries():
     assert rows[0]["text"] == "Hi" and rows[0]["kind"] == "passage"
     assert rows[1]["text"] == "Small." and rows[1]["parts"] == 3
     assert " ".join(r["text"] for r in rows[1:]) == "Small. " + "word " * 340 + "done!"
+
+
+@pytest.mark.parametrize("marker", ["॥१॥", "।।१।।", "||1||"])
+def test_end_notes(marker):
+    rows = corpus.split_verses(f"[page 1]\nNOTES\nA gloss on the stanza.\n{marker}\nnext line ॥२॥", "end")
+    assert [(r["kind"], r["verse"], r["text"]) for r in rows] == [
+        ("note", "", "A gloss on the stanza."),
+        ("verse", "२", "next line"),
+    ]
+
+
+def test_wellcome_v2(tmp_path, monkeypatch, manifest):
+    from scripts import fetch_brihat_jataka as fetcher
+
+    url = "https://iiif.wellcomecollection.org/presentation/v2/b2488442x"
+    labels = ["", "2", "2", "[232]"]
+    canvases = [
+        {"label": label, "seeAlso": {"@id": f"alto{i}", "format": "text/xml"}}
+        for i, label in enumerate(labels)
+    ]
+    sequence = {
+        "rendering": [
+            {"@id": "all", "format": "text/plain"},
+            {"@id": "pdf", "format": "application/pdf"},
+        ],
+        "canvases": canvases,
+    }
+    iiif = {
+        "license": "http://creativecommons.org/publicdomain/mark/1.0/",
+        "seeAlso": {"@id": "metadata", "format": "application/xml"},
+        "sequences": [sequence],
+    }
+    responses = {
+        fetcher.CATALOGUE: json.dumps({"items": [{"locations": [{"url": url}]}]}).encode(),
+        "pdf": b"%PDF-1885",
+    }
+    for i in range(4):
+        responses[f"alto{i}"] = (
+            '<alto xmlns="http://www.loc.gov/standards/alto/ns-v3#"><Layout><Page><PrintSpace>'
+            '<TextBlock><TextLine><String CONTENT="Chapter"/><String CONTENT="I."/></TextLine>'
+            f'<TextLine><String CONTENT="{i + 1}."/><SP/><String CONTENT="Light."/></TextLine>'
+            "</TextBlock></PrintSpace></Page></Layout></alto>"
+        ).encode()
+    monkeypatch.setattr(fetcher, "fetch", lambda key: responses[key])
+    responses[url] = json.dumps(iiif).encode()
+    folder = fetcher.stage(tmp_path / "v2")
+    result = corpus.add(folder / "book.txt", folder / "source.toml")
+    assert result["verses"] == 4 and not result["warnings"]
+    assert [r["page"] for r in corpus.load()] == ["scan 1", "2 (scan 2)", "2 (scan 3)", "232 (scan 4)"]
+    assert all(r["chapter"] == "I" and r["text"] == "Light." for r in corpus.load())
+    iiif["license"] = "https://example.org/publicdomain/mark/"
+    responses[url] = json.dumps(iiif).encode()
+    with pytest.raises(ValueError, match="Public Domain Mark"):
+        fetcher.stage(tmp_path / "invalid")
+
+
+def test_wellcome_fetch(monkeypatch):
+    from io import BytesIO
+
+    from scripts import fetch_brihat_jataka as fetcher
+
+    def open_resource(url, timeout):
+        assert url == fetcher.CATALOGUE
+        assert timeout == 120
+        return BytesIO(b"catalogue")
+
+    monkeypatch.setattr(fetcher.urllib.request, "urlopen", open_resource)
+    assert fetcher.fetch(fetcher.CATALOGUE) == b"catalogue"
+    for url in ("http://iiif.wellcomecollection.org/page", "https://example.org/page"):
+        with pytest.raises(ValueError, match="unexpected Wellcome resource"):
+            fetcher.fetch(url)

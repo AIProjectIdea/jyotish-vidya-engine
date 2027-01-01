@@ -5,6 +5,7 @@ import json
 import re
 import tomllib
 import urllib.request
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -26,31 +27,60 @@ def fetch(url):
         return response.read()
 
 
+def links(node, key):
+    value = node.get(key, [])
+    return value if isinstance(value, list) else [value]
+
+
 def resource(node, mime):
-    for link in node.get("rendering", []) + node.get("seeAlso", []):
+    for link in links(node, "rendering") + links(node, "seeAlso"):
         if link.get("format") == mime:
             return link.get("id") or link["@id"]
-    raise ValueError(f"missing {mime} for {node.get('id')}")
+    return None
+
+
+def ocr(canvas):
+    url = resource(canvas, "text/xml") or resource(canvas, "application/alto+xml")
+    if url:
+        root = ET.fromstring(fetch(url))
+        if root.tag.split("}")[-1] != "alto":
+            raise ValueError("expected ALTO OCR")
+        return "\n".join(
+            " ".join(word.attrib["CONTENT"] for word in line.findall("{*}String"))
+            for line in root.iterfind(".//{*}TextLine")
+        )
+    url = resource(canvas, "text/plain")
+    if url:
+        return fetch(url).decode("utf-8-sig")
+    return None
 
 
 def pages(manifest):
-    previous = 0
-    for canvas in manifest["items"]:
-        label = canvas.get("label", {})
-        label = next(iter(label.values()), [""])[0] if isinstance(label, dict) else label
-        match = re.fullmatch(r"\[?(\d+)\]?", label.strip())
-        if not match:
+    v2 = "sequences" in manifest
+    canvases = manifest["sequences"][0]["canvases"] if v2 else manifest["items"]
+    found = False
+    for index, canvas in enumerate(canvases, 1):
+        label = canvas.get("label") or ""
+        if isinstance(label, dict):
+            label = next(iter(label.values()), [""])[0]
+        match = re.fullmatch(r"\[?(\d+|[ivxlcdm]+)\]?", label.strip(), re.I)
+        text = ocr(canvas)
+        if text is None:
+            if match:
+                raise ValueError(f"missing OCR on scan {index}")
             continue
-        page = int(match[1])
-        if page != previous + 1:
-            raise ValueError(f"verify printed page after {previous}: {label}")
-        previous = page
-        text = fetch(resource(canvas, "text/plain")).decode("utf-8-sig").strip()
-        if not text or re.search(r"(?im)^\s*\[page ", text):
-            raise ValueError(f"review OCR on page {page}")
+        text = text.strip()
+        if not text:
+            continue
+        if re.search(r"(?im)^\s*\[page ", text):
+            raise ValueError(f"review OCR on scan {index}")
+        page = f"scan {index}"
+        if match:
+            page = f"{match[1]} ({page})"
+        found = True
         yield f"[page {page}]\n{text}\n"
-    if previous != 236:
-        raise ValueError(f"expected 236 numbered pages, found {previous}")
+    if not found:
+        raise ValueError("no page OCR")
 
 
 def stage(directory, template=TEMPLATE):
@@ -64,9 +94,14 @@ def stage(directory, template=TEMPLATE):
         if "presentation" in loc.get("url", "")
     )
     manifest = json.loads(fetch(url))
-    if "publicdomain/mark/" not in manifest.get("rights", ""):
+    mark = manifest.get("license") or manifest.get("rights", "")
+    if not re.fullmatch(r"https?://creativecommons\.org/publicdomain/mark/1\.0/?", mark):
         raise ValueError("confirm the scan's Public Domain Mark")
-    scan = fetch(resource(manifest, "application/pdf"))
+    sequence = manifest["sequences"][0] if "sequences" in manifest else manifest
+    pdf = resource(sequence, "application/pdf")
+    if not pdf:
+        raise ValueError("missing application/pdf")
+    scan = fetch(pdf)
     if not scan.startswith(b"%PDF-"):
         raise ValueError("invalid scan")
     text = "".join(pages(manifest)).encode()
