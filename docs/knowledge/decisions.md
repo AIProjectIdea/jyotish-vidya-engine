@@ -4,6 +4,7 @@ Agents read this before every task, so keep it short: newest first, one line eac
 20 lines. Move older lines to `decisions-archive.md` in this folder.
 
 <!-- - YYYY-MM-DD: what was decided. Why: the reason. -->
+- 2027-01-01: Include the full cited match summary after one eligible fact so narrow questions cannot hide doshas. See ADR 0002.
 
 - 2027-01-01: Keep held_out pairs frozen and tune only on dev. Fail on invented final references and count rejected drafts separately to measure what reaches users.
 - 2026-12-28: Keep pytest below 9.2 in the mutation extra because mutmut 3.5 reads the removed _nodeid field during test collection.

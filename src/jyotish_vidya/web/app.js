@@ -100,19 +100,20 @@ function reference(s) {
 }
 
 const dialog = $("#source");
-let lastAsk = null;
+const answers = new WeakMap();
 document.addEventListener("click", async (event) => {
   const button = event.target.closest("[data-cite]");
   if (!button) return;
   const id = button.dataset.cite;
-  const fact = lastAsk?.facts.find((f) => f.id === id);
+  const answer = answers.get(button.closest("[data-answer]"));
+  const fact = answer?.facts.find((f) => f.id === id);
   const rule = fact ? fact.rule : id;
   const content = document.createElement("div");
   $("#source-content").replaceChildren(content);
   busy(content);
   dialog.showModal();
   try {
-    const supplied = lastAsk?.sources.find((item) => item.id === rule);
+    const supplied = answer?.sources.find((item) => item.id === rule);
     const s = supplied || await api("/api/source?id=" + encodeURIComponent(rule));
     const label = s.kind === "rule"
       ? (hi() ? "नियम का सार" : "Rule summary")
@@ -224,15 +225,72 @@ function fillBirth(el, b) {
 }
 $$(".birth").forEach(birthForm);
 
+const examples = {
+  match: [
+    ["नाड़ी के अंक क्यों मिले?", "भकूट दोष का परिहार है?", "एक पक्ष मांगलिक है तो क्या मतलब है?"],
+    ["Nadi score kyun?", "Bhakoot parihar?", "One-sided Manglik?"],
+    ["Why this Nadi score?", "Does Bhakoot cancellation apply?", "What does one-sided Manglik mean?"]
+  ],
+  panchang: [
+    ["तिथि कब समाप्त होगी?", "राहुकाल कब है?", "सूर्योदय कब है?"],
+    ["Tithi kab tak?", "Rahu kal kab hai?", "Sunrise kab hai?"],
+    ["When does tithi end?", "When is Rahu Kaal?", "When is sunrise?"]
+  ]
+};
+
+function contextAsk(root, key) {
+  let context, submitted, request = 0;
+  root.innerHTML = `<form class="card"><textarea rows="2" maxlength="500" required minlength="2"></textarea>
+    <div class="chips"></div><button class="go wide" data-t="ask_go"></button></form>
+    <div data-answer aria-live="polite"></div>`;
+  const input = $("textarea", root), out = $("[data-answer]", root);
+  async function ask(q) {
+    if (!context || q.length < 2) return;
+    submitted = q;
+    const current = ++request;
+    busy(out);
+    try {
+      const result = await api("/api/ask", { question: q, [key]: context, lang });
+      if (current === request) renderAsk(result, out);
+    } catch (e) { if (current === request) fail(out, e); }
+  }
+  $("form", root).onsubmit = (event) => { event.preventDefault(); ask(input.value.trim()); };
+  rerenders[key + "Ask"] = () => {
+    input.setAttribute("aria-label", t("ask_go") + " · " + t("tab_" + key));
+    $(".chips", root).replaceChildren(...examples[key][LANGS.indexOf(lang)].map((q) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = q;
+      b.onclick = () => { input.value = q; input.focus(); };
+      return b;
+    }));
+    if (submitted) ask(submitted);
+  };
+  rerenders[key + "Ask"]();
+  return (value) => {
+    request++;
+    submitted = input.value = "";
+    context = value;
+    out.replaceChildren();
+    answers.delete(out);
+    root.hidden = !value;
+  };
+}
+
+const setDay = contextAsk($("#p-ask"), "panchang");
+const setMatch = contextAsk($("#m-ask"), "match");
 // ---------- panchang ----------
 attachPlace($("#p-place"));
 $("#p-date").value = new Date().toISOString().slice(0, 10);
 let lastPanchang = null;
 async function loadPanchang() {
+  setDay(null); lastPanchang = null;
   const out = $("#p-out"); busy(out);
   try {
     const p = await resolvePlace($("#p-place"));
     lastPanchang = await api(`/api/panchang?lat=${p.lat}&lon=${p.lon}&tz=${encodeURIComponent(p.tz)}&day=${$("#p-date").value}&place=${encodeURIComponent(p.name)}`);
+    const { date, lat, lon, timezone } = lastPanchang;
+    setDay({ day: date, lat, lon, tz: timezone });
     renderPanchang();
   } catch (e) { fail(out, e); }
 }
@@ -263,10 +321,11 @@ $("#p-go").addEventListener("click", loadPanchang);
 // ---------- match ----------
 let lastMatch = null;
 $("#m-go").addEventListener("click", async () => {
+  setMatch(null); lastMatch = null;
   const out = $("#m-out"); busy(out);
   try {
     const [bride, groom] = await Promise.all([readBirth($('.birth[data-id="bride"]')), readBirth($('.birth[data-id="groom"]'))]);
-    lastMatch = await api("/api/match", { bride, groom }); renderMatch();
+    lastMatch = await api("/api/match", { bride, groom }); setMatch({ bride, groom }); renderMatch();
   } catch (e) { fail(out, e); }
 });
 function renderMatch() {
@@ -378,26 +437,26 @@ function showChartNote() {
 $("#a-go").addEventListener("click", async () => {
   const q = $("#a-q").value.trim(); if (q.length < 2) return;
   const out = $("#a-out"); busy(out);
-  lastAsk = null;
+  answers.delete(out);
   try {
-    lastAsk = await api("/api/ask", { question: q, birth: lastBirth, lang: hi() ? "hi" : "en" });
-    renderAsk();
+    const result = await api("/api/ask", { question: q, birth: lastBirth, lang: hi() ? "hi" : "en" });
+    renderAsk(result, out);
   } catch (e) { fail(out, e); }
 });
 
-function renderAsk() {
-  const r = lastAsk; if (!r) return;
-  const out = $("#a-out");
+function renderAsk(r, out) {
+  if (!r) return;
+  answers.set(out, r);
   const supplied = new Set([...r.facts, ...r.sources].map((item) => item.id));
   const body = esc(r.answer).replace(/\[([A-Za-z0-9०-९:.\-]+)\]/g,
     (match, id) => supplied.has(id) ? cite(id) : match);
   const mode = r.mode === "no-source" ? t("no_source") : r.mode === "refused" ? t("refused") : r.mode.startsWith("llm") ? t("mode_llm") : t("mode_rule");
-  const facts = r.facts.map((f) => `<li>${cite(f.id)} ${esc(hi() ? f.hi : f.en)}</li>`).join("");
+  const facts = out.id !== "a-out" ? "" : r.facts.map((f) => `<li>${cite(f.id)} ${esc(hi() ? f.hi : f.en)}</li>`).join("");
   const srcs = r.sources.map((s) => `<li>${cite(s.id)} ${reference(s)} ${level(s)}</li>`).join("");
   out.innerHTML = `<div class="card"><p class="answer">${body}</p><p class="muted">${esc(mode)}</p>
     ${facts ? `<h3>${hi() ? "कुंडली के तथ्य" : "Chart facts"}</h3><ul>${facts}</ul>` : ""}${srcs ? `<h3>${esc(t("sources"))}</h3><ul>${srcs}</ul>` : ""}</div>`;
 }
-rerenders.ask = renderAsk;
+rerenders.ask = () => renderAsk(answers.get($("#a-out")), $("#a-out"));
 
 // ---------- gate and privacy ----------
 const gate = $("#gate");

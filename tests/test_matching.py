@@ -63,3 +63,10 @@ def test_verdict_bands():
 def test_match_adds_manglik(chart_1990):
     r = matching.match(chart_1990, chart_1990)
     assert r["manglik"]["balanced"] and r["kootas"]["nadi"]["points"] == 0
+
+
+def test_different_padas_do_not_cancel_same_sign_same_nakshatra():
+    pair = matching.ashtakoota(1, 5)
+    assert (pair["bride"]["pada"], pair["groom"]["pada"]) == (1, 2)
+    assert pair["kootas"]["nadi"]["points"] == 0
+    assert not pair["notes"]
