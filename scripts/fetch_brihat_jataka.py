@@ -55,6 +55,19 @@ def ocr(canvas):
     return None
 
 
+def without_running_header(text, label):
+    """Strip only leading furniture from the 1885 scan, preserving body numbers."""
+    lines = text.splitlines()
+    for index, line in enumerate(lines):
+        line = line.strip()
+        if not line or line == label:
+            continue
+        if re.fullmatch(r"BRIHAT JATAKA\.?|\[?CH\.\s*[IVXLCDM]+\.?\]?", line, re.I):
+            continue
+        return "\n".join(lines[index:])
+    return ""
+
+
 def pages(manifest):
     v2 = "sequences" in manifest
     canvases = manifest["sequences"][0]["canvases"] if v2 else manifest["items"]
@@ -69,7 +82,7 @@ def pages(manifest):
             if match:
                 raise ValueError(f"missing OCR on scan {index}")
             continue
-        text = text.strip()
+        text = without_running_header(text.strip(), match[1] if match else "")
         if not text:
             continue
         if re.search(r"(?im)^\s*\[page ", text):

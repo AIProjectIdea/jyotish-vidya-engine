@@ -317,3 +317,27 @@ def test_wellcome_fetch(monkeypatch):
     for url in ("http://iiif.wellcomecollection.org/page", "https://example.org/page"):
         with pytest.raises(ValueError, match="unexpected Wellcome resource"):
             fetcher.fetch(url)
+
+
+def test_end_verse_after_note():
+    rows = corpus.split_verses("[page 1]\nप्रथम ॥१॥\nNOTES\ngloss\nद्वितीय ॥२॥", "end")
+    assert [(r["kind"], r["verse"], r["text"]) for r in rows] == [
+        ("verse", "१", "प्रथम"),
+        ("note", "", "gloss"),
+        ("verse", "२", "द्वितीय"),
+    ]
+
+
+@pytest.mark.parametrize("chapter", ["[CH. I.", "CH. I.]"])
+def test_wellcome_continuation_header(monkeypatch, chapter):
+    from scripts import fetch_brihat_jataka as fetcher
+
+    scans = [
+        {"label": "7", "body": "1. The signs Aries rise with their feet."},
+        {"label": "8", "body": f"{chapter}\n8\nBRIHAT JATAKA.\nother signs rise by day.\n8\nEnd."},
+    ]
+    monkeypatch.setattr(fetcher, "ocr", lambda scan: scan["body"])
+    text = "".join(fetcher.pages({"items": scans}))
+    (verse,) = corpus.split_verses(text)
+    assert verse["page"] == "7 (scan 1)-8 (scan 2)"
+    assert verse["text"] == "The signs Aries rise with their feet. other signs rise by day. 8 End."

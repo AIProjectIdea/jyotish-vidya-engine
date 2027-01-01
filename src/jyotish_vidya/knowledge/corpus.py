@@ -111,7 +111,11 @@ def split_verses(text: str, numbering: str = "start") -> list[dict]:
         else:
             offset = 0
             for m in _END.finditer(line):
-                append(line[offset : m.start()])
+                body = line[offset : m.start()]
+                if kind == "note" and body.strip():
+                    flush()
+                    kind = "passage"
+                append(body)
                 if kind != "note":
                     verse, kind = re.sub(r"\s+", "", m[1]).replace("–", "-"), "verse"
                 flush()
