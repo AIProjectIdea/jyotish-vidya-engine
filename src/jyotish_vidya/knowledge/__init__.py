@@ -9,7 +9,6 @@ from pathlib import Path
 CHECK_LEVELS = ("verse", "chapter", "unchecked", "tradition", "method")
 NO_VERSE_LEVELS = {"tradition", "unchecked", "method"}
 CHECK_HI = {
-    "text": "मूल पाठ",
     "verse": "श्लोक सत्यापित",
     "chapter": "अध्याय सत्यापित",
     "unchecked": "अभी सत्यापित नहीं",
@@ -25,6 +24,10 @@ def rules() -> dict[str, dict]:
     for r in data["rule"]:
         if r["checked"] not in CHECK_LEVELS:
             raise ValueError(f"{r['id']}: checked must be one of {CHECK_LEVELS}")
+        if r["checked"] == "verse":
+            for field in ("edition", "page", "proof_url"):
+                if not isinstance(r.get(field), str) or not r[field].strip():
+                    raise ValueError(f"{r['id']}: missing {field}")
         if r["id"] in out:
             raise ValueError(f"duplicate rule id {r['id']}")
         out[r["id"]] = r

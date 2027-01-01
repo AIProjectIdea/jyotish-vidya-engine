@@ -1,0 +1,13 @@
+work = "Brihat Jataka"
+edition = "N. Chidambaram Iyer, Foster Press, Madras, 1885"
+licence = "public-domain"
+india_status = "cleared"
+india_reason = "Wellcome marks this 1885 translation public domain. The translator was already a graduate in 1885. His death date has not been verified."
+us_status = "cleared"
+us_reason = "Published in 1885, more than 95 years ago. Wellcome Public Domain Mark."
+proof_url = "https://wellcomecollection.org/works/afmgm695"
+numbering = "start"
+
+# Add verified raw_sha256 and sha256 here before any correction tables.
+# Keep scan_sha256 local until two independent downloads match.
+# Each [[corrections]] table requires page (including scan position), old, new and reason.

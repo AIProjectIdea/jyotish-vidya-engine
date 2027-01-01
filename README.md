@@ -61,9 +61,12 @@ jyotish kundli 1990-08-15 06:30 --place Delhi
 jyotish panchang --place Varanasi --date 2026-12-28
 jyotish match 1992-03-10 09:15 Jaipur 1990-08-15 06:30 Delhi
 jyotish ask "मेरी साढ़ेसाती कब शुरू होगी?" --birth 1990-08-15 06:30 --place Delhi
-jyotish corpus add brihat-jataka.txt --work "Brihat Jataka" --edition "N. Chidambaram Iyer, 1885" --licence public-domain
+jyotish corpus add book.txt --source source.toml
+jyotish corpus list
 ```
 API docs: `/api/docs` while the server runs.
+
+See [source and page requirements](docs/sources.md#page-based-import) before adding a book. Restart a running server after a CLI import or page check.
 
 ## Check
 `bash scripts/check.sh` runs lint, the test suite and the rule-only evaluation on this PC. Add `--llm` to also ask the local model three questions. There are no GitHub Actions.

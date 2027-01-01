@@ -33,7 +33,13 @@ Demand is real. Indian astrology apps had about 190 million downloads from Janua
 | Web first, not the app stores | Mobile-first website served by `jyotish serve` |
 | Measure return visits for 30 days before investing more | **Open**: needs hosting and real users, which is the owner's decision |
 
+## Classical source checks
+
+The Wellcome fixture tests cover margin exclusion, position order, garbled headers and verse continuation. No completed scan review or import of the 1885 edition is recorded in the repository; its hashes and India and US clearance remain unverified. For that edition, compare scans 18, 45 and 70, chapter boundaries, verse numbers and warnings with the PDF before import. Record counts for verses, notes, warnings and excluded chunks, plus embedding status. Restart and confirm that a citation shows its full page reference and remains unchecked. The translator's death date remains unverified.
+
+Yoni and Nadi cancellation remain unchecked pending page evidence.
+
 ## Still open (owner's decision)
-- Adding public-domain classical texts (for example Brihat Jataka, Chidambaram Iyer 1885) with `jyotish corpus add`. Each one must be read before it is added.
+- Adding public-domain classical texts (for example Brihat Jataka, Chidambaram Iyer 1885) with `jyotish corpus add`. Review the edition, source proof, page markers and numbering before import. Only a recorded human comparison with the printed page earns a checked verse badge.
 - A scholar to review the `unchecked` rules.
 - Hosting (any small server or the PC) and a domain.

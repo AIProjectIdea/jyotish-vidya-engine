@@ -45,3 +45,43 @@ def assistant_clock():
         patch.setattr(rag, "datetime", ReferenceTime)
         patch.setattr(doshas, "_scan_saturn", scan_saturn)
         yield
+
+
+@pytest.fixture(autouse=True)
+def isolated_vectors(tmp_path, monkeypatch):
+    monkeypatch.setenv("JYOTISH_VECTOR_DIR", str(tmp_path / "vectors"))
+
+
+@pytest.fixture
+def manifest(tmp_path, monkeypatch):
+    import hashlib
+    import json
+
+    from jyotish_vidya import rag
+
+    monkeypatch.setenv("JYOTISH_DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(rag, "_embed", lambda texts: None)
+    rag.reload()
+
+    def write(src, **changes):
+        values = dict(
+            work="Work",
+            edition="Edition",
+            licence="own-work",
+            india_status="cleared",
+            india_reason="I wrote this.",
+            us_status="cleared",
+            us_reason="I wrote this.",
+            proof_url="https://example.org/source",
+            numbering="start",
+            sha256=hashlib.sha256(src.read_bytes()).hexdigest(),
+        )
+        path = tmp_path / "source.toml"
+        path.write_text(
+            "\n".join(f"{k} = {json.dumps(v)}" for k, v in (values | changes).items() if v is not None),
+            encoding="utf-8",
+        )
+        return path
+
+    yield write
+    rag.reload()

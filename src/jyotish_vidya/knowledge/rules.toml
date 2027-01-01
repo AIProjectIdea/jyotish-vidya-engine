@@ -272,7 +272,7 @@ text_hi = "हर नक्षत्र की एक योनि (14 पशु
 text_en = "Each nakshatra has a yoni (14 animals). The same yoni scores 4. The seven Mahavaira pairs score 0: horse-buffalo, elephant-lion, sheep-monkey, serpent-mongoose, dog-deer, cat-rat, cow-tiger. Marriage across them is to be avoided."
 source = "Muhurta Chintamani (Rama Daivajna)"
 locus = "Vivaha Prakarana, verses 25-26"
-checked = "verse"
+checked = "unchecked"
 
 [[rule]]
 id = "koota-graha-maitri"
@@ -356,7 +356,7 @@ text_hi = "एक ही नक्षत्र पर अलग राशि, �
 text_en = "The same nakshatra with different Moon signs, or the same sign with different nakshatras, means Nadi dosha (and Gana dosha) does not apply."
 source = "Jyotirnibandha"
 locus = "verse 'rukshaikye rashibhede cha...', quoted on onlinejyotish.com"
-checked = "verse"
+checked = "unchecked"
 
 [[rule]]
 id = "ashtakoota-threshold"
