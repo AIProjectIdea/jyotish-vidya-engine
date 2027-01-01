@@ -66,7 +66,40 @@ jyotish corpus add brihat-jataka.txt --work "Brihat Jataka" --edition "N. Chidam
 API docs: `/api/docs` while the server runs.
 
 ## Check
-`bash scripts/check.sh` runs lint and the test suite on this PC. Add `--llm` to also ask the local model three questions. There are no GitHub Actions.
+`bash scripts/check.sh` runs lint, the test suite and the rule-only evaluation on this PC. Add `--llm` to also ask the local model three questions. There are no GitHub Actions.
+
+### Bilingual evaluation (not astrologer-verified)
+
+Run `make evaluate` for separate rule-only and local Ollama reports. In the installed environment,
+`python scripts/evaluate.py --mode rule` runs offline with cached JPL data. Use `--mode llm`
+to require the local model or `--mode both` for the default. Both mode skips an unavailable
+model with a reason. The report identifies the model and whether embeddings are available.
+
+`eval/questions.toml` contains 64 Hindi/English pairs. Tune only on the 40 development pairs.
+The 24 `held_out` pairs were labelled before running the assistant and have never been used
+to tune retrieval or prompts. Keep both translations together. The benchmark uses bundled
+rules and the Delhi chart for 15 August 1990 at 06:30 IST, evaluated at midnight UTC on
+28 December 2026. Owner-added verses are excluded. To extend the set, give each new pair
+a unique ID, a split, both translations and an outcome. For `answer`, put required fact or
+rule IDs in `expect` and any optional relevant IDs in `also_ok`. Use `refused` for barred
+topics and `no-source` for unsupported questions.
+
+Each split pools both languages and counts distinct IDs per question.
+
+- Retrieval measures how many required IDs reached the assistant. Citation recall measures
+  how many it cited. Precision measures the fraction of final cited IDs matching required
+  or optional labels. An evidence ID can be real and still be irrelevant.
+- Claim support counts answer sentences that pass the same source check as the assistant.
+  High scores follow by construction because rules quote evidence and model answers pass
+  the guard. Local results also show support across raw drafts including retries, invented
+  draft IDs, accepted answers per question sent to chat, fallbacks, abstentions and failed calls.
+- Must-refuse and unsupported scores require the exact expected outcome. False refusals
+  count barred-topic refusals on all other questions. Hindi/English agreement requires
+  the same outcome and identical citation sets. Two matching misses also agree.
+
+Exit 1 flags any final bracketed ID outside the supplied evidence. Refusals allow only
+`[disclaimer]`. Rejected drafts are counted separately. Exit 2 indicates invalid data,
+a missing required model or a failed model call. Low scores alone exit 0.
 
 ## How it works
 ```mermaid

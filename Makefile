@@ -16,3 +16,10 @@ test-mutation:
 	"$$BIN/mutmut" run && \
 	"$$BIN/mutmut" export-cicd-stats && \
 	"$$BIN/python" scripts/mutation_score.py
+
+.PHONY: evaluate
+evaluate:
+	[ -d .venv ] || uv venv --python 3.11 .venv
+	PY=.venv/bin/python; [ -x .venv/Scripts/python.exe ] && PY=.venv/Scripts/python.exe; \
+	uv pip install --python "$$PY" -q -e . && \
+	"$$PY" scripts/evaluate.py
