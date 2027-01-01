@@ -45,9 +45,10 @@ def ocr(canvas):
         root = ET.fromstring(fetch(url))
         if root.tag.split("}")[-1] != "alto":
             raise ValueError("expected ALTO OCR")
+        lines = root.findall(".//{*}PrintSpace//{*}TextLine")
+        lines.sort(key=lambda line: (float(line.get("VPOS", 0)), float(line.get("HPOS", 0))))
         return "\n".join(
-            " ".join(word.attrib["CONTENT"] for word in line.findall("{*}String"))
-            for line in root.iterfind(".//{*}TextLine")
+            " ".join(word.attrib["CONTENT"] for word in line.findall("{*}String")) for line in lines
         )
     url = resource(canvas, "text/plain")
     if url:
@@ -62,7 +63,9 @@ def without_running_header(text, label):
         line = line.strip()
         if not line or line == label:
             continue
-        if re.fullmatch(r"BRIHAT JATAKA\.?|\[?CH\.\s*[IVXLCDM]+\.?\]?", line, re.I):
+        if re.fullmatch(
+            r"BR(?:IH|III|1H)AT\s+JATAKA\.?|\[?C[HN]\s*\.\s*(?:[IVXLCDM]+|\d+)\.?\]?", line, re.I
+        ):
             continue
         return "\n".join(lines[index:])
     return ""
@@ -96,6 +99,24 @@ def pages(manifest):
         raise ValueError("no page OCR")
 
 
+def correct_pages(marked, corrections):
+    """Apply each documented change exactly once, leaving page markers intact."""
+    pages_by_label = {}
+    for page in marked:
+        marker, body = page.split("\n", 1)
+        pages_by_label[marker[6:-1]] = body
+    for change in corrections:
+        for field in ("page", "old", "new", "reason"):
+            if not isinstance(change.get(field), str) or not change[field].strip():
+                raise ValueError(f"missing correction {field}")
+        label, old, new = change["page"], change["old"], change["new"]
+        body = pages_by_label.get(label, "")
+        if body.count(old) != 1 or "\n" in new or "\n" in old:
+            raise ValueError(f"review correction on page {label}")
+        pages_by_label[label] = body.replace(old, new)
+    return "".join(f"[page {label}]\n{body}" for label, body in pages_by_label.items())
+
+
 def stage(directory, template=TEMPLATE):
     source = template.read_text(encoding="utf-8")
     pins = tomllib.loads(source)
@@ -117,14 +138,16 @@ def stage(directory, template=TEMPLATE):
     scan = fetch(pdf)
     if not scan.startswith(b"%PDF-"):
         raise ValueError("invalid scan")
-    text = "".join(pages(manifest)).encode()
-    for key, data in (("scan_sha256", scan), ("sha256", text)):
+    marked = list(pages(manifest))
+    raw = "".join(marked).encode()
+    text = correct_pages(marked, pins.get("corrections", [])).encode()
+    for key, data in (("scan_sha256", scan), ("raw_sha256", raw), ("sha256", text)):
         value = digest(data)
         if key in pins:
             if pins[key] != value:
                 raise ValueError(f"{key} mismatch")
         else:
-            source += f'\n{key} = "{value}"\n'
+            source = f'{key} = "{value}"\n' + source
     directory.mkdir(parents=True, exist_ok=False)
     (directory / "scan.pdf").write_bytes(scan)
     (directory / "book.txt").write_bytes(text)

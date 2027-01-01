@@ -47,6 +47,7 @@ def build(model, texts, embed):
     path = location(model)
     root = path.parent
     rows = _read(path)
+    initial_count = len(rows)
     keys = [digest(t.encode()) for t in texts]
     missing = {k: t for k, t in zip(keys, texts, strict=True) if k not in rows}
     todo = list(missing)
@@ -55,13 +56,13 @@ def build(model, texts, embed):
         batch = todo[start : start + 64]
         result = embed([missing[k] for k in batch])
         if not isinstance(result, list) or len(result) != len(batch) or not isinstance(result[0], list):
-            return None
+            break
         size = size or len(result[0])
         if not all(valid(v, size) for v in result):
             invalidate(model)
             return None
         rows.update(zip(batch, result, strict=True))
-    if missing:
+    if len(rows) > initial_count:
         root.mkdir(parents=True, exist_ok=True)
         with tempfile.NamedTemporaryFile(dir=root, delete=False) as f:
             tmp = Path(f.name)
@@ -70,4 +71,6 @@ def build(model, texts, embed):
             tmp.replace(path)
         finally:
             tmp.unlink(missing_ok=True)
+    if len(rows) < initial_count + len(todo):
+        return None
     return [rows[k] for k in keys]

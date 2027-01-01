@@ -8,80 +8,79 @@ Why: No classical book is in the corpus. The splitter (corpus.py:18) only finds 
 
 ## Changes to make
 
-I've finished reading the code, ADRs and the 1885 scan's catalogue record. Here is the plan; I edited nothing and ran no tests.
+# Plan: finish the verse import, then ingest the 1885 Brihat Jataka
 
-# Plan: accurate, traceable verse import, then the 1885 Brihat Jataka
+Most of this task is already built in `95d0c3b`, `61c8034` and `f34c40c`. This plan closes the gaps I found and doesn't rebuild anything. It fits ADR 0001 and ADR 0002.
 
-It fits ADR 0001 and ADR 0002. Barred-topic filtering, the 50% coverage rule and optional Ollama all stay.
+I edited nothing. Running tests, listing the corpus and calling Wellcome all needed approval, so these are findings from reading the code. Saved results show no failures in the last pytest run and a mutation score of 1899/2553 (74.4%).
 
-**Source found:** [Wellcome Collection](https://wellcomecollection.org/works/afmgm695) holds the Foster Press, Madras, 1885 edition under a Public Domain Mark.
-- It offers OCR for each page, with printed page labels.
-- Its whole-book text has no reliable page breaks, so I'll use the per-page files.
-- Stanzas are numbered `1.` at the start and restart in each chapter. Iyer's notes sit under `NOTES.`
-- The OCR is poor to moderate, and some stanza numbers are misread.
+## Gaps found
+
+| # | Gap | Where |
+|---|---|---|
+| A | A numbered footnote inside `NOTES` is stored as a verse. | `corpus.py:105-110` |
+| B | A wrapped note line such as "Chapter X. of his work" starts a false chapter, so later verses get the wrong reference. | `corpus.py:22` |
+| C | Two built-in rules show "verse checked" with no page record. One cites only a website. | `rules.toml:275`, `rules.toml:359` |
+| D | The book's hashes aren't pinned, and OCR corrections can't be reproduced. | `sources/brihat-jataka-1885.toml` |
+| E | If embedding fails partway, all finished batches are lost. | `vectors.py:54-63` |
+| F | `corpus add`, `check` and `list` have no command-line test. | `cli.py` |
 
 ## Steps
 
-1. **Commit failing tests first.** They go in `tests/test_corpus_import.py` (new), using a small page-marked fixture and no network. I'll also update these files:
-   - `tests/test_knowledge_rag.py` and `tests/test_citations.py`: the new import call, and `unchecked` where they now expect `text`. The embedding retry test will need one vector per text.
-   - `tests/conftest.py`: a temporary embedding cache, so tests never write to the real one.
+1. **Commit failing tests first** for gaps A–F, in `tests/test_corpus_import.py` and `tests/test_knowledge_rag.py`. Existing assertions stay as they are.
 
-2. **Rewrite the splitter in `src/jyotish_vidya/knowledge/corpus.py`.**
-   - The source file declares `numbering = "start"` or `"end"`, so nothing is guessed. `end` handles `॥१॥`, `।।१।।`, `||1||` and ranges.
-   - Text over 1500 characters is split into linked parts at sentence ends, never cut. Short blocks and text before the first verse are kept.
-   - Translator's notes become separate records, never labelled as verses.
-   - Final IDs are stored at import, unique, and checked against `guard.CITE`. Existing Devanagari IDs keep their form.
-   - Two Hindi titles currently get the same file name and overwrite each other. I'll fix that too.
-   - The import reports missing, repeated or out-of-order verse numbers.
+2. **Fix the splitter** in `src/jyotish_vidya/knowledge/corpus.py`.
+   - Inside a note, a number at or below the chapter's last verse stays in the note, and the import warns about it.
+   - A chapter line followed by lowercase prose is not a heading.
+   - Higher-numbered footnotes remain ambiguous, so step 6 checks them against the scan.
 
-3. **Require a source record in the same file.** `corpus.add(path, manifest)` reads a TOML file.
-   - It refuses the import if any of these is missing: work, edition, licence, India status with reason, US status with reason, `https` proof URL or SHA-256.
-   - It also refuses a hash that doesn't match the file, a status that isn't cleared, or text without page markers.
-   - Files are written atomically, so a failed import leaves the old corpus intact.
+3. **Enforce "verse checked" for rules** in `src/jyotish_vidya/knowledge/__init__.py` and `src/jyotish_vidya/knowledge/rules.toml`.
+   - A rule marked `verse` must have an edition, page and proof URL, or loading fails.
+   - `koota-yoni` and `nadi-dosha-cancellation` become `unchecked` until someone records a page.
 
-4. **Add page references and the OCR flag**, in `corpus.py`, `src/jyotish_vidya/knowledge/__init__.py`, `src/jyotish_vidya/rag.py` and `src/jyotish_vidya/web/app.js`.
-   - Every verse stores its printed page or page range and starts as `unchecked`.
-   - `jyotish corpus check ID --page N --by NAME` records a person's check, tied to a hash of that verse's text. If the text changes, the check lapses.
-   - Only a verse with a valid check shows "verse checked". Notes and older imports never do.
-   - The page appears in the citation.
+4. **Keep finished embedding batches** in `src/jyotish_vidya/knowledge/vectors.py`. If a later batch fails, the valid ones are saved and the next attempt resumes. A wrong vector size still clears the cache.
 
-5. **Save embeddings**, in `src/jyotish_vidya/knowledge/vectors.py` (new) and `rag.py`.
-   - Import embeds in batches and saves vectors in the data folder, keyed by model name and text hash.
-   - After a restart, only new or changed text is embedded. I'll also remove the silent 2000-character cut here.
-   - A damaged file or wrong vector size triggers a rebuild.
-   - Without Ollama the import still succeeds and reports embeddings as pending. They are built at first semantic use.
+5. **Make staging reproducible** in `scripts/fetch_brihat_jataka.py` and `sources/brihat-jataka-1885.toml`.
+   - Pin the raw OCR hash and the final text hash separately.
+   - List each correction with its page, old text, new text and reason. Staging refuses one that doesn't match exactly once on its page.
+   - Pin the PDF hash only if two downloads match. Otherwise keep it in the local manifest only.
+   - Leave the correction list out of each stored verse.
 
-6. **Update the command line and mutation check.**
-   - `src/jyotish_vidya/cli.py`: `corpus add FILE --source FILE.toml`, `corpus check`, and checked/unchecked counts in `corpus list`.
-   - `pyproject.toml`: add `corpus.py` and `vectors.py` to the existing `make test-mutation` target, which already fails below 60%.
+6. **Ingest the book** into the data folder, never Git.
+   - Stage it, then compare chapter headings, verse numbers and import warnings with the page images. Correct only headings and numbers.
+   - Import it, then report verses, notes, remaining warnings, hidden passages and embedding status.
+   - Every verse stays `unchecked`.
+   - If Wellcome can't be reached, I'll report the ingest as not done.
 
-7. **Ingest the book.**
-   - New files: `scripts/fetch_brihat_jataka.py` and `sources/brihat-jataka-1885.toml`. The script downloads the page OCR and builds the page-marked text. The TOML pins its hash and the scan's hash.
-   - I'll correct only chapter headings and verse numbers, each against its page image and listed in the TOML.
-   - The book goes into the data folder, not the repo, as `docs/sources.md` requires.
-   - I'll report verses, notes, numbering gaps and how many passages the topic filter hides.
+7. **Update the command help, mutation scope and docs.**
+   - `src/jyotish_vidya/cli.py`: add `corpus check` to the help text.
+   - `pyproject.toml`: add `knowledge/__init__.py` to the mutation paths. `make test-mutation` already fails below 60%.
+   - `docs/sources.md`, `docs/VALIDATION.md` and `docs/knowledge/decisions.md`: record the new behaviour.
 
-8. **Document, verify and commit locally.**
-   - Update `README.md`, `docs/sources.md`, `docs/VALIDATION.md` and `docs/knowledge/decisions.md`.
+8. **Verify and commit locally.**
    - Run `make test-unit`, `bash scripts/check.sh` and `make test-mutation`.
-   - Restart the app and confirm a Brihat Jataka citation opens with its page and "not yet checked".
+   - Import, restart the app, and open a Brihat Jataka citation. It should show its page and "not yet checked".
+   - Leave the existing `.mcp.json` and `.codex/config.toml` changes out of the commit.
 
 ## Tests for each criterion
 
-| Criterion | Proof in `tests/test_corpus_import.py` |
-|---|---|
-| Numbering, digits, IDs, truncation | `॥१॥` closes the right verse; Devanagari IDs pass the citation check; repeated numbers and Hindi titles stay unique; every source word survives import |
-| Refusals | One case per missing field, plus wrong hash, uncleared status and no page markers; nothing is written |
-| Page and OCR flag | Verses spanning two pages; new verses are `unchecked`; only a valid check gives `verse`; edited text, notes and old imports do not |
-| Embeddings | Built at import; a fresh process embeds only the question; changed text re-embeds alone; import works without Ollama |
+Tests are in `tests/test_corpus_import.py` unless noted.
 
-## Decisions for the reviewer
+| Criterion | Already there | To add |
+|---|---|---|
+| Numbering, digits, IDs, truncation | `test_end`, `test_end_notes`, `test_preserve_short_and_sentence_boundaries`, `test_repeated_verses` (`tests/test_citations.py`) | `test_footnote_stays_note`, `test_wrapped_chapter_reference` |
+| Import refusals | `test_required`, `test_refuse`, `test_atomic` | `test_cli_corpus`, including a refusal |
+| Page and OCR flag | `test_check`, `test_import_and_check_again` | `test_verse_rule_needs_page` (`tests/test_knowledge_rag.py`) |
+| Embeddings | `test_restart`, `test_cache_damage_and_batching` | `test_partial_embedding_resumes` |
+| Ingest | `test_wellcome_staging`, `test_wellcome_v2` | `test_corrections_apply_once`, `test_raw_and_final_hashes` |
 
-1. **India status.** I found no death date for Iyer. Indian copyright lasts for the author's life plus 60 years, so he would have to have lived past 1966 for it to still apply. He was already a graduate in 1885, so that is very unlikely. I recommend accepting it as public domain, with "death date not found" in the recorded reason. US status is clear from the 1885 publication date.
-2. **Who checks verses.** I recommend that only a person can mark one checked. The whole book will therefore start as "not yet checked".
+## Decisions for Kumar
+
+1. **Is the India status acceptable?** The template says `cleared`, but also says the translator's death date is unverified. Copyright would still apply only if they lived past 1966, and they were already a graduate in 1885. I recommend accepting it, with that reasoning recorded. Step 6 depends on your answer.
+2. **Can the two rules lose their "verse checked" badge?** I recommend yes, because the criterion and ADR 0002 both require a real check. Scores don't change.
 
 ## Limits
 
-- **Hidden verses:** the topic filter drops verses mentioning children, death or illness, and also the sign "Cancer". I won't loosen it here.
-- **Hindi questions:** they will rarely match this English text, because the coverage rule compares words.
-- **Not read:** permission was refused for your Obsidian note and the Graphify query, so I used the engine's graph pack. `HANDOFF.md` and `docs/architecture.md` don't exist here.
+- **Test order:** the earlier commits added tests and code together. Only the new gaps can be test-first without rewriting history.
+- **Hidden verses:** the topic filter also hides verses that mention the sign Cancer, and any passage containing square brackets. I'll report the count but not loosen the filter.
+- **Not read:** `HANDOFF.md`, `docs/architecture.md` and `.agents/skills/` don't exist here. Access to your Obsidian note wasn't granted.

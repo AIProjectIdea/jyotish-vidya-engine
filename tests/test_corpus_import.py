@@ -341,3 +341,138 @@ def test_wellcome_continuation_header(monkeypatch, chapter):
     (verse,) = corpus.split_verses(text)
     assert verse["page"] == "7 (scan 1)-8 (scan 2)"
     assert verse["text"] == "The signs Aries rise with their feet. other signs rise by day. 8 End."
+
+
+def test_footnote_stays_note(book, manifest):
+    book.write_text("[page 4]\nChapter I\n१-२. Stars.\nNOTES.\n2. Gloss.\n3. Moon.", encoding="utf-8")
+    result = corpus.add(book, manifest(book))
+    assert [(r["kind"], r["text"]) for r in corpus.load()] == [
+        ("verse", "Stars."),
+        ("note", "2. Gloss."),
+        ("verse", "Moon."),
+    ]
+    assert len(result["warnings"]) == 1
+    assert "page 4" in result["warnings"][0] and "footnote" in result["warnings"][0]
+
+
+def test_wrapped_chapter_reference():
+    rows = corpus.split_verses("[page 4]\nChapter I\n1. Sun.\nNOTES\nSee\nChapter X. of his work.\n2. Moon.")
+    assert rows[1]["text"] == "See Chapter X. of his work."
+    assert rows[2]["chapter"] == "I"
+
+
+@pytest.mark.parametrize("title,chapter", [("BRIIIAT JATAKA.", "[cn .8."), ("BR1HAT JATAKA.", "cn. i.]")])
+def test_alto_continuation(monkeypatch, title, chapter):
+    from scripts import fetch_brihat_jataka as fetcher
+
+    # Reduced b2488442x layout with reported running heads and synthetic body.
+    xml = f"""<alto xmlns="http://www.loc.gov/standards/alto/ns-v3#"><Layout><Page>
+    <TopMargin><TextBlock><TextLine><String CONTENT="noise"/></TextLine></TextBlock></TopMargin>
+    <PrintSpace><TextBlock>
+    <TextLine VPOS="200" HPOS="10"><String CONTENT="by day."/></TextLine>
+    <TextLine VPOS="90" HPOS="10"><String CONTENT="10"/></TextLine>
+    <TextLine VPOS="80" HPOS="10"><String CONTENT="{chapter}"/></TextLine>
+    <TextLine VPOS="70" HPOS="10"><String CONTENT="{title}"/></TextLine>
+    <TextLine VPOS="100" HPOS="55"><String CONTENT="rise"/></TextLine>
+    <TextLine VPOS="100" HPOS="10"><String CONTENT="signs"/></TextLine>
+    </TextBlock></PrintSpace>
+    <BottomMargin><TextBlock><TextLine><String CONTENT="footer"/></TextLine></TextBlock></BottomMargin>
+    </Page></Layout></alto>"""
+    monkeypatch.setattr(fetcher, "fetch", lambda url: xml.encode())
+    scan = dict(label="10", seeAlso=dict(format="text/xml", id="alto"))
+    text = "".join(fetcher.pages(dict(items=[scan])))
+    (verse,) = corpus.split_verses("[page 9]\n1. Other\n" + text)
+    assert verse["text"] == "Other signs rise by day."
+
+
+def test_partial_embedding_resumes():
+    from jyotish_vidya.knowledge import vectors
+
+    texts = list(map(str, range(65)))
+    assert vectors.build("m", texts, lambda batch: [[1, 2]] * 64 if len(batch) == 64 else None) is None
+    calls = []
+
+    def resume(batch):
+        calls.extend(batch)
+        return [[1, 2]] * len(batch)
+
+    assert vectors.build("m", texts, resume) == [[1, 2]] * 65
+    assert calls == ["64"]
+    assert vectors.build("m", ["new"], lambda batch: [[1]]) is None
+    assert not vectors.location("m").exists()
+
+
+def test_cli_corpus(book, manifest):
+    def cli(*args, check=True):
+        return subprocess.run(
+            [sys.executable, "-m", "jyotish_vidya.cli", *args],
+            check=check,
+            capture_output=True,
+            encoding="utf-8",
+        )
+
+    args = ("corpus", "add", book, "--source")
+    for key in ("edition", "licence", "india_status", "us_status", "proof_url", "sha256"):
+        refused = cli(*args, manifest(book, **{key: None}), check=False)
+        assert refused.returncode and key in refused.stderr
+    body = "Sun. " * 400
+    book.write_text(f"[page 7]\n{body}॥१॥ Moon. ॥१॥", encoding="utf-8")
+    assert json.loads(cli(*args, manifest(book, numbering="end")).stdout)["verses"] == 2
+    rows = corpus.load()
+    assert len({r["id"] for r in rows}) == len(rows)
+    assert " ".join(r["text"] for r in rows) == body + "Moon."
+    assert all(r["ocr"] == "unchecked" and r["page"] == "7" for r in rows)
+    cli("corpus", "check", rows[0]["id"], "--page", "7", "--by", "Tester")
+    assert json.loads(cli("corpus", "list").stdout)[0]["checked"] == 1
+    assert "corpus check" in cli("--help").stdout
+
+
+def test_raw_and_final_hashes(tmp_path, monkeypatch, manifest):
+    import tomllib
+
+    from scripts import fetch_brihat_jataka as fetcher
+
+    responses = {
+        fetcher.CATALOGUE: json.dumps(dict(items=[dict(locations=[dict(url="presentation")])])).encode(),
+        "presentation": json.dumps(
+            dict(
+                items=[dict(label="2", rendering=dict(format="text/plain", id="ocr"))],
+                rights="https://creativecommons.org/publicdomain/mark/1.0/",
+                rendering=dict(format="application/pdf", id="pdf"),
+            )
+        ).encode(),
+        "pdf": b"%PDF-scan",
+        "ocr": b"3. Light.",
+    }
+    monkeypatch.setattr(fetcher, "fetch", responses.__getitem__)
+    template = tmp_path / "template.toml"
+    template.write_text(
+        fetcher.TEMPLATE.read_text()
+        + """
+[[corrections]]
+page = "2 (scan 1)"
+old = "3."
+new = "1."
+reason = "Printed verse number"
+"""
+    )
+    folder = fetcher.stage(tmp_path / "stage", template)
+    source = folder / "source.toml"
+    pins = tomllib.loads(source.read_text())
+    assert pins["raw_sha256"] == corpus.digest(b"[page 2 (scan 1)]\n3. Light.\n")
+    assert pins["sha256"] == corpus.digest(b"[page 2 (scan 1)]\n1. Light.\n")
+    corpus.add(folder / "book.txt", source)
+    assert "corrections" not in corpus.load()[0]["source"]
+    for key in ("raw_sha256", "sha256"):
+        template.write_text(source.read_text().replace(pins[key], "0" * 64))
+        with pytest.raises(ValueError, match=key):
+            fetcher.stage(tmp_path / key, template)
+
+
+@pytest.mark.parametrize("old", ["missing", "Sun"])
+def test_corrections_apply_once(old):
+    from scripts import fetch_brihat_jataka as fetcher
+
+    correction = dict(page="2", old=old, new="Moon", reason="test")
+    with pytest.raises(ValueError, match="correction"):
+        fetcher.correct_pages(["[page 1]\nSun\n", "[page 2]\nSun Sun\n"], [correction])

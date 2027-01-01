@@ -24,6 +24,10 @@ def rules() -> dict[str, dict]:
     for r in data["rule"]:
         if r["checked"] not in CHECK_LEVELS:
             raise ValueError(f"{r['id']}: checked must be one of {CHECK_LEVELS}")
+        if r["checked"] == "verse":
+            for field in ("edition", "page", "proof_url"):
+                if not isinstance(r.get(field), str) or not r[field].strip():
+                    raise ValueError(f"{r['id']}: missing {field}")
         if r["id"] in out:
             raise ValueError(f"duplicate rule id {r['id']}")
         out[r["id"]] = r

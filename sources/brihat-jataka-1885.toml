@@ -7,3 +7,7 @@ us_status = "cleared"
 us_reason = "Published in 1885, more than 95 years ago. Wellcome Public Domain Mark."
 proof_url = "https://wellcomecollection.org/works/afmgm695"
 numbering = "start"
+
+# Add verified raw_sha256 and sha256 here before any correction tables.
+# Keep scan_sha256 local until two independent downloads match.
+# Each [[corrections]] table requires page (including scan position), old, new and reason.

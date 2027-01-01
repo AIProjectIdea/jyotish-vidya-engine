@@ -55,10 +55,11 @@ def _parts(body):
         yield body
 
 
-def split_verses(text: str, numbering: str = "start") -> list[dict]:
+def split_verses(text: str, numbering: str = "start", *, warnings: list[str] | None = None) -> list[dict]:
     if numbering not in ("start", "end"):
         raise ValueError("numbering must be start or end")
     chunks = []
+    last_verse = 0
     chapter = page = verse = ""
     kind = "passage"
     lines = []
@@ -95,7 +96,8 @@ def split_verses(text: str, numbering: str = "start") -> list[dict]:
             continue
         if line.lower().startswith("[page ") or not page:
             raise ValueError("missing page marker")
-        if m := _CHAPTER.match(line):
+        if (m := _CHAPTER.match(line)) and not line[m.end() :].lstrip(".:- ")[:1].islower():
+            last_verse = 0
             flush()
             chapter, verse, kind = m[1], "", "passage"
             append(line[m.end() :].lstrip(".:- "))
@@ -104,6 +106,13 @@ def split_verses(text: str, numbering: str = "start") -> list[dict]:
             verse, kind = "", "note"
         elif numbering == "start":
             if m := _START.match(line):
+                numbers = re.split(r"[-–]", m[1])
+                if kind == "note" and int(numbers[0]) <= last_verse:
+                    if warnings is not None:
+                        warnings.append(f"possible footnote: Chapter {chapter}, page {page}: {m[1]}")
+                    append(line)
+                    continue
+                last_verse = int(numbers[-1])
                 flush()
                 verse, kind = re.sub(r"\s+", "", m[1]).replace("–", "-"), "verse"
                 line = line[m.end() :]
@@ -224,7 +233,9 @@ def add(path: Path, manifest: Path) -> dict:
 
     raw = Path(path).read_bytes()
     source = _source(manifest, raw)
-    chunks = split_verses(raw.decode("utf-8-sig"), source["numbering"])
+    source.pop("corrections", None)
+    warnings = []
+    chunks = split_verses(raw.decode("utf-8-sig"), source["numbering"], warnings=warnings)
     if not chunks:
         raise ValueError("no text found")
     work, edition = source["work"], source["edition"]
@@ -234,7 +245,6 @@ def add(path: Path, manifest: Path) -> dict:
     if any((r["work"], r["edition"]) != (work, edition) for r in old):
         raise ValueError("another edition already uses this filename")
     checks = {r["id"]: r["check"] for r in old if verified(r)}
-    warnings = []
     used = set()
     expected = {}
     for n, c in enumerate(chunks, 1):

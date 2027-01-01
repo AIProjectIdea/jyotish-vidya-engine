@@ -349,3 +349,20 @@ def test_embeddings_retry_failure_and_cache_success(monkeypatch):
         assert rag._embeddings() == expected
     finally:
         rag.reload()
+
+
+@pytest.mark.parametrize("field", ["edition", "page", "proof_url"])
+def test_verse_rule_needs_page(monkeypatch, field):
+    import tomllib
+
+    rule = dict(id="example", checked="verse", edition="1885", page="12", proof_url="https://example.org")
+    monkeypatch.setattr(tomllib, "loads", lambda text: dict(rule=[rule]))
+    assert rules.__wrapped__()["example"] == rule
+    rule.pop(field)
+    with pytest.raises(ValueError, match=field):
+        rules.__wrapped__()
+
+
+def test_unverified_rules():
+    for key in ("koota-yoni", "nadi-dosha-cancellation"):
+        assert rules()[key]["checked"] == "unchecked"

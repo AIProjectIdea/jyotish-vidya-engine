@@ -7,6 +7,7 @@ jyotish panchang [--date 2026-12-28] --place Varanasi
 jyotish match BRIDE_DATE TIME PLACE GROOM_DATE TIME PLACE
 jyotish ask "मेरी साढ़ेसाती कब है?" --birth 1990-08-15 06:30 --place Delhi
 jyotish corpus add FILE --source FILE.toml
+jyotish corpus check ID --page PAGE --by REVIEWER
 jyotish corpus list
 """
 
