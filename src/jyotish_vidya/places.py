@@ -94,3 +94,11 @@ def search(q: str, limit: int = 8) -> list[dict]:
     hits = [p for p in PLACES if _norm(p[0]).startswith(q) or _norm(p[1]).startswith(q)]
     hits += [p for p in PLACES if p not in hits and (q in _norm(p[0]) or q in _norm(p[1]))]
     return [{"name": p[0], "name_hi": p[1], "lat": p[2], "lon": p[3], "tz": p[4]} for p in hits[:limit]]
+
+
+def at_coordinates(lat: float, lon: float) -> tuple[str, str]:
+    for en, hi, y, x, _ in PLACES:
+        if (lat, lon) == (y, x):
+            return en, hi
+    coords = f"{lat}, {lon}"
+    return coords, coords

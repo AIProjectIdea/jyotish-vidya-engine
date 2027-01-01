@@ -132,3 +132,16 @@ def test_disclaimer_is_resolvable_but_never_retrieved():
     assert result["mode"] == "refused"
     assert result["sources"] == [source("disclaimer")]
     assert all(d["id"] != "disclaimer" for d in rag.documents())
+
+
+def test_context_citations_resolve():
+    for question, context in [
+        ("Nadi", {"match": {"bride": BIRTH, "groom": BIRTH}}),
+        ("panchang", {"panchang": {"day": "2026-12-28", "lat": 28.6139, "lon": 77.209}}),
+    ]:
+        answer = client.post("/api/ask", json={"question": question, **context}).json()
+        assert answer["facts"]
+        for fact in answer["facts"]:
+            assert source(fact["rule"])["text_en"]
+        for record in answer["sources"]:
+            assert record == source(record["id"])

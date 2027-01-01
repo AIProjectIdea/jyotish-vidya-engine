@@ -109,3 +109,18 @@ def test_offline_hindi_start(monkeypatch):
     assert "/api/model" in script and "get-model.bat" in script
     for asset in (page, script, client.get("/static/style.css").text):
         assert "https://" not in asset and "http://" not in asset
+
+
+def test_context_ask():
+    pair = {"bride": BIRTH, "groom": BIRTH, "total": 999}
+    day = {"day": "2026-12-28", "lat": 28.6139, "lon": 77.209, "place": "Fake"}
+    ask = {"question": "Nadi", "match": pair, "lang": "en"}
+    response = client.post("/api/ask", json=ask)
+    assert response.headers["cache-control"] == "no-store"
+    assert "0/8" in response.json()["answer"] and "999" not in response.json()["answer"]
+    for extra in [{"birth": BIRTH}, {"panchang": day}]:
+        assert client.post("/api/ask", json=ask | extra).status_code == 422
+    for extra in [{"day": "2026-02-31"}, {"day": "1800-01-01"}, {"tz": "Bad/Zone"}]:
+        assert client.post("/api/ask", json={"question": "tithi", "panchang": day | extra}).status_code == 422
+    response = client.post("/api/ask", json={"question": "rahu kal", "panchang": day, "lang": "en"})
+    assert "Delhi" in response.json()["answer"] and "08:30" in response.json()["answer"]

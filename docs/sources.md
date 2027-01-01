@@ -28,3 +28,15 @@ The Sanskrit verses are ancient. **Translations and commentaries are new works w
 The corpus is not shipped in this repository. It lives in the data folder (`JYOTISH_DATA_DIR`, default `~/.cache/jyotish-vidya`), and the owner adds texts with `jyotish corpus add`.
 
 The assistant and transit forecasts deliberately omit illness, injury, longevity and children from interpretations and search keys. The disclaimer can mention health to explain the limits of the service. The assistant excludes owner-added verses with barred terms from retrieval.
+
+## Questions about a displayed result
+
+Match answers cite the pair of inputs in bride/groom order and the score from the
+same table as the result card. Nadi and Bhakoot exceptions leave the points unchanged.
+The calculator does not evaluate Gana cancellation. It reports Mars from Venus but
+uses only Lagna and Moon for Manglik status. A one-sided result falls outside the
+two-Manglik balance rule. The answer gives no marriage verdict.
+
+Panchang facts use the selected civil date and local time, including the end date
+for a limb crossing midnight. City labels come from the built-in coordinate list.
+The times come from the calculation. The linked rules explain the method or tradition.
