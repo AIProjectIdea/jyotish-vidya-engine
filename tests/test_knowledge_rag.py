@@ -220,7 +220,7 @@ def test_citations_must_end_sentence():
 
 def test_ranking_inputs_and_scores():
     assert rag.tokens("yogas yog योगों भावों 7 a") == ["yoga", "yoga", "योग", "भाव", "7"]
-    index = rag.BM25([{"search": "Mars Mars Venus"}, {"search": "Venus"}])
+    index = rag.BM25([{"id": "a", "search": "Mars Mars Venus"}, {"id": "b", "search": "Venus"}])
     assert index.scores("Mars Venus") == pytest.approx([0.9972676122, 0.2333715927])
     assert rag._cos([3, 4], [2, 0]) == pytest.approx(0.6)
     assert rag._cos([0, 0], [2, 0]) == 0.0
@@ -283,6 +283,12 @@ def test_safe_verse_metadata_and_exclusions(monkeypatch):
             id="v1",
             kind="verse",
             title="Work",
+            title_hi="Work",
+            title_en="Work",
+            work="Work",
+            edition="Ed",
+            locus_hi="अध्याय 3, श्लोक 2",
+            locus_en="Chapter 3, Verse 2",
             text_hi="Mars in Aries",
             text_en="Mars in Aries",
             cite="Work (Ed), अध्याय 3, श्लोक 2",
@@ -323,3 +329,22 @@ def test_chart_evidence_preserves_dates_signs_and_polarity(chart_1990):
         "No Sade Sati now; the next Sade Sati is 2027-06-03 to 2034-07-13 "
         "(Saturn in Aries, Taurus, Gemini); Saturn is now in Pisces"
     )
+
+
+def test_retrieval_without_ollama_matches_keyword_search(monkeypatch):
+    rag.reload()
+    monkeypatch.setattr(rag, "_embed", lambda texts: None)
+    assert rag.retrieve("manglik") == rag.retrieve("manglik", semantic=False)
+    rag.reload()
+
+
+def test_embeddings_retry_failure_and_cache_success(monkeypatch):
+    rag.reload()
+    attempts = iter([None, [[1.0]]])
+    monkeypatch.setattr(rag, "_embed", lambda texts: next(attempts))
+    try:
+        assert rag._embeddings() is None
+        assert rag._embeddings() == [[1.0]]
+        assert rag._embeddings() == [[1.0]]
+    finally:
+        rag.reload()

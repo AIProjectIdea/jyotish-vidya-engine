@@ -91,6 +91,11 @@ def health() -> dict:
     return {"ok": True, "rules": len(rules()), "corpus": corpus.listing()}
 
 
+@app.get("/api/model")
+def model() -> dict:
+    return rag.model_status()
+
+
 @app.get("/api/places")
 def place_search(q: str = Query(min_length=1, max_length=40)) -> list[dict]:
     return places.search(q)
@@ -164,6 +169,14 @@ def ask_endpoint(a: AskRequest, response: Response) -> dict:
     _private(response)
     k = a.birth.chart() if a.birth else None
     return rag.answer(a.question, k, lang="hi" if a.lang == "hi" else "en", use_llm=a.use_llm)
+
+
+@app.get("/api/source")
+def source_endpoint(id: str) -> dict:
+    record = rag.source_record(id)
+    if record is None:
+        raise HTTPException(404, "Unknown citation")
+    return record
 
 
 @app.get("/api/knowledge")

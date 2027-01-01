@@ -19,12 +19,13 @@ import urllib.request
 from collections import Counter
 from datetime import UTC, datetime
 from functools import lru_cache
+from http.client import HTTPException
 
 from . import dasha, doshas, yogas
 from .constants import NAKSHATRAS, PLANET_NAMES, SIGNS
 from .guard import CITE as _CITE
 from .guard import barred_outcome, check_support, normalize, refused_topic, sentences
-from .knowledge import CHECK_HI, citation, rules
+from .knowledge import CHECK_HI, NO_VERSE_LEVELS, citation, rules
 from .knowledge import corpus as corpus_mod
 from .kundli import Kundli
 
@@ -88,35 +89,59 @@ def tokens(text: str) -> list[str]:
 # ---------------- documents ----------------
 
 
+def _rule_document(r: dict) -> dict:
+    return {
+        "id": r["id"],
+        "kind": "rule",
+        "title": r["title_hi"],
+        "title_hi": r["title_hi"],
+        "title_en": r["title_en"],
+        "work": r["source"],
+        "locus_hi": r["locus"],
+        "locus_en": r["locus"],
+        "text_hi": r["text_hi"],
+        "text_en": r["text_en"],
+        "cite": citation(r),
+        "checked": r["checked"],
+        "search": " ".join([r["keys"], r["title_hi"], r["title_en"], r["text_hi"], r["text_en"]]),
+    }
+
+
 def documents() -> list[dict]:
     docs = []
     for r in rules().values():
         if r["id"] == "disclaimer" or barred_outcome(r["text_hi"] + " " + r["text_en"]):
             continue
-        docs.append(
-            {
-                "id": r["id"],
-                "kind": "rule",
-                "title": r["title_hi"],
-                "text_hi": r["text_hi"],
-                "text_en": r["text_en"],
-                "cite": citation(r),
-                "checked": r["checked"],
-                "search": " ".join([r["keys"], r["title_hi"], r["title_en"], r["text_hi"], r["text_en"]]),
-            }
-        )
+        docs.append(_rule_document(r))
     for c in corpus_mod.load():
-        cite = f"{c['work']} ({c['edition']}), {c['chapter'] and 'अध्याय ' + c['chapter'] + ', '}श्लोक {c['verse']}"
-        if refused_topic(c["text"] + " " + cite) or re.search(r"[\[\]]", c["text"]):
+        work = f"{c['work']} ({c['edition']})"
+        if refused_topic(f"{c['text']} {work} {c['chapter']} {c['verse']}") or re.search(
+            r"[\[\]]", c["text"]
+        ):
             continue
+        hi, en = [], []
+        if c["chapter"]:
+            hi.append(f"अध्याय {c['chapter']}")
+            en.append(f"Chapter {c['chapter']}")
+        if c["verse"]:
+            hi.append(f"श्लोक {c['verse']}")
+            en.append(f"Verse {c['verse']}")
+        locus_hi = ", ".join(hi) or "क्रमांक उपलब्ध नहीं"
+        locus_en = ", ".join(en) or "Unnumbered passage"
         docs.append(
             {
                 "id": c["id"],
                 "kind": "verse",
                 "title": c["work"],
+                "title_hi": c["work"],
+                "title_en": c["work"],
+                "work": c["work"],
+                "edition": c["edition"],
+                "locus_hi": locus_hi,
+                "locus_en": locus_en,
                 "text_hi": c["text"],
                 "text_en": c["text"],
-                "cite": cite,
+                "cite": f"{work}, {locus_hi}",
                 "checked": "text",
                 "search": c["text"],
             }
@@ -127,6 +152,8 @@ def documents() -> list[dict]:
 class BM25:
     def __init__(self, docs: list[dict], k1: float = 1.4, b: float = 0.75):
         self.docs = docs
+        self.embeddings = None
+        self.by_id = {d["id"]: d for d in docs}
         self.tok = [tokens(d["search"]) for d in docs]
         self.avg = sum(map(len, self.tok)) / max(1, len(self.tok))
         df = Counter(t for ts in self.tok for t in set(ts))
@@ -158,9 +185,44 @@ def _index() -> BM25:
     return BM25(documents())
 
 
+def source_record(cid: str) -> dict | None:
+    """Look up the same passage used for retrieval, omitting internal search fields."""
+    doc = _rule_document(rules()[cid]) if cid == "disclaimer" else _index().by_id.get(cid)
+    if doc is None:
+        return None
+    record = doc.copy()
+    del record["search"]
+    level = doc["checked"]
+    record["checked_hi"] = CHECK_HI[level]
+    warn = level in NO_VERSE_LEVELS
+    record["note_hi"] = "इस बात के पीछे कोई जाँचा हुआ श्लोक नहीं है।" if warn else ""
+    record["note_en"] = "No verified verse supports this statement." if warn else ""
+    return record
+
+
 def reload() -> None:
     _index.cache_clear()
-    _embeddings.cache_clear()
+
+
+def model_status() -> dict:
+    """Inspect installed tags without loading a model or sending user data."""
+    installed = set()
+    try:
+        with urllib.request.urlopen(f"{OLLAMA}/api/tags", timeout=1) as response:
+            installed = {item["name"].removesuffix(":latest") for item in json.load(response)["models"]}
+        reachable = True
+    except (OSError, HTTPException, ValueError, KeyError, TypeError, AttributeError):
+        reachable = False
+
+    sizes = {"qwen3:14b": 9.3, "bge-m3": 1.2}
+    missing = [m for m in (LLM_MODEL, EMBED_MODEL) if m.removesuffix(":latest") not in installed]
+    names = [m.removesuffix(":latest") for m in missing]
+    return {
+        "reachable": reachable,
+        "in_use": LLM_MODEL not in missing,
+        "missing": missing,
+        "size_gb": sum(sizes[m] for m in names) if all(m in sizes for m in names) else None,
+    }
 
 
 def _post(path: str, payload: dict, timeout: float) -> dict:
@@ -178,9 +240,11 @@ def _embed(texts: list[str]) -> list[list[float]] | None:
         return None
 
 
-@lru_cache(maxsize=1)
 def _embeddings():
-    return _embed([d["search"][:2000] for d in _index().docs])
+    idx = _index()
+    if idx.embeddings is None:
+        idx.embeddings = _embed([d["search"][:2000] for d in idx.docs])
+    return idx.embeddings
 
 
 def _cos(a, b) -> float:
@@ -356,7 +420,7 @@ def check_citations(text: str, allowed: set[str]) -> tuple[bool, list[str]]:
         if not cites:
             problems.append(f"no citation: {s[:60]}")
         elif not s.rstrip("।॥.!? ").endswith("]") or not re.fullmatch(
-            r"(?:\[[A-Za-z0-9:.\-]+\]\s*)+[।॥.!?]*", s[s.index("[") :]
+            r"(?:\[[A-Za-z0-9०-९:.\-]+\]\s*)+[।॥.!?]*", s[s.index("[") :]
         ):
             problems.append("citations must end the sentence")
         for c in cites:
@@ -427,19 +491,11 @@ def answer(
 ) -> dict:
     lang = "hi" if lang == "hi" else "en"
     if refused_topic(question):
-        r = rules()["disclaimer"]
         return {
-            "answer": REFUSAL["hi" if lang == "hi" else "en"],
+            "answer": REFUSAL[lang],
             "mode": "refused",
             "facts": [],
-            "sources": [
-                {
-                    "id": "disclaimer",
-                    "cite": citation(r),
-                    "checked": r["checked"],
-                    "checked_hi": CHECK_HI[r["checked"]],
-                }
-            ],
+            "sources": [source_record("disclaimer")],
             "rejected_draft_problems": [],
         }
     chart = facts(k, moment) if k else []
@@ -476,16 +532,7 @@ def answer(
     if text is None:
         text = _rule_only(fs, passages, lang)
     cited = set(_CITE.findall(text))
-    sources = [
-        {
-            "id": p["id"],
-            "cite": p["cite"],
-            "checked": p["checked"],
-            "checked_hi": CHECK_HI.get(p["checked"], "मूल पाठ"),
-        }
-        for p in passages
-        if p["id"] in cited
-    ]
+    sources = [source_record(p["id"]) for p in passages if p["id"] in cited]
     return {
         "answer": text,
         "mode": mode,

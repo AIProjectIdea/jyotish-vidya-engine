@@ -3,7 +3,7 @@
 import re
 import unicodedata
 
-CITE = re.compile(r"\[([A-Za-z0-9:.\-]+)\]")
+CITE = re.compile(r"\[([A-Za-z0-9०-९:.\-]+)\]")
 
 
 def normalize(text: str) -> str:

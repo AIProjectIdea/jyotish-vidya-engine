@@ -3,6 +3,12 @@
 // browser's localStorage only when the user ticks "remember".
 
 const T = {
+  model_on: ["उत्तर के लिए स्थानीय मॉडल चालू है।", "Jawab ke liye local model chalu hai.", "Local writing model is on."],
+  model_off: ["स्थानीय मॉडल बंद है। उत्तर नियमों से मिलेंगे।", "Local model band hai. Jawab niyamon se milenge.", "Local writing model is off. Answers use rules."],
+  model_unknown: ["मॉडल की स्थिति नहीं मिली।", "Model ki sthiti nahin mili.", "Model status unavailable."],
+  optional: ["वैकल्पिक डाउनलोड", "Vaikalpik download", "Optional download"],
+  ollama_space: ["Ollama के लिए कम से कम 4 GB अतिरिक्त जगह", "Ollama ke liye kam se kam 4 GB aur", "allow at least 4 GB extra for Ollama"],
+  double_click: ["get-model.bat पर डबल-क्लिक करें।", "get-model.bat par double-click karein.", "Double-click get-model.bat."],
   brand: ["ज्योतिष विद्या", "Jyotish Vidya", "Jyotish Vidya"],
   tab_panchang: ["पंचांग", "Panchang", "Panchang"], tab_match: ["कुंडली मिलान", "Kundli Milan", "Matching"],
   tab_kundli: ["जन्म कुंडली", "Janam Kundli", "Birth chart"], tab_rashifal: ["राशिफल", "Rashifal", "Horoscope"],
@@ -80,8 +86,68 @@ async function api(path, body) {
 function busy(el) { el.innerHTML = `<div class="spin">${esc(t("wait"))}</div>`; }
 function fail(el, e) { el.innerHTML = `<div class="card warn">${esc(t("error"))}: ${esc(e.message)}</div>`; }
 
+// ---------- citations ----------
+function cite(id, label = id) {
+  return `<button type="button" class="cite" data-cite="${esc(id)}" aria-haspopup="dialog">${esc(label)}</button>`;
+}
+
+function level(s) {
+  return `<span class="lvl ${esc(s.checked)}">${esc(LVL[s.checked][LANGS.indexOf(lang)])}</span>`;
+}
+
+function reference(s) {
+  return [s.work, s.edition, pick(s, "locus")].filter(Boolean).map(esc).join(", ");
+}
+
+const dialog = $("#source");
+let lastAsk = null;
+document.addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-cite]");
+  if (!button) return;
+  const id = button.dataset.cite;
+  const fact = lastAsk?.facts.find((f) => f.id === id);
+  const rule = fact ? fact.rule : id;
+  const content = document.createElement("div");
+  $("#source-content").replaceChildren(content);
+  busy(content);
+  dialog.showModal();
+  try {
+    const supplied = lastAsk?.sources.find((item) => item.id === rule);
+    const s = supplied || await api("/api/source?id=" + encodeURIComponent(rule));
+    const label = s.kind === "rule"
+      ? (hi() ? "नियम का सार" : "Rule summary")
+      : (hi() ? "मूल पाठ की भाषा में" : "In the original language");
+    const note = s.note_hi ? `<div class="warn">
+      <p lang="hi">${esc(s.note_hi)}</p>
+      ${hi() ? "" : `<p lang="en">${esc(s.note_en)}</p>`}
+    </div>` : "";
+    content.innerHTML = `${fact ? `<p><b>${esc(id)}</b> · ${esc(hi() ? fact.hi : fact.en)}</p>` : ""}
+      <h2>${esc(pick(s, "title"))}</h2>
+      <p class="muted">${reference(s)} · ${level(s)}</p>
+      <b>${label}</b><p>${esc(pick(s, "text"))}</p>${note}`;
+  } catch (e) { fail(content, e); }
+});
+
 // ---------- language ----------
+async function refreshModel() {
+  const line = $("#model-status");
+  try {
+    const status = await api("/api/model");
+    const parts = [t(status.in_use ? "model_on" : "model_off")];
+    if (status.missing.length) {
+      const size = status.size_gb == null ? "" : ` (${status.size_gb} GB)`;
+      parts.push(`${t("optional")} — ${status.missing.join(" + ")}${size}.`);
+      if (!status.reachable) parts.push(t("ollama_space") + ".");
+      parts.push(t("double_click"));
+    }
+    line.textContent = parts.join(" ");
+  } catch {
+    line.textContent = t("model_unknown");
+  }
+}
+
 function applyLang() {
+  refreshModel();
   document.documentElement.lang = lang === "en" ? "en" : "hi";
   $$("[data-t]").forEach((el) => { el.textContent = t(el.dataset.t); });
   $$(".lang button").forEach((b) => b.classList.toggle("on", b.dataset.lang === lang));
@@ -96,6 +162,7 @@ function rerender() { Object.values(rerenders).forEach((f) => f && f()); }
 $$(".tabs button").forEach((b) => b.addEventListener("click", () => {
   $$(".tabs button").forEach((x) => x.classList.toggle("on", x === b));
   $$(".tab").forEach((s) => s.classList.toggle("on", s.id === b.dataset.tab));
+  if (b.dataset.tab === "ask") refreshModel();
   if (b.dataset.tab === "rashifal" && !$("#r-out").innerHTML) loadRashifal();
 }));
 
@@ -188,7 +255,7 @@ function renderPanchang() {
       <div><small>${esc(t("yamaganda"))}</small><b>${esc(p.yamaganda.start)}–${esc(p.yamaganda.end)}</b></div>
       <div><small>${esc(t("gulika"))}</small><b>${esc(p.gulika.start)}–${esc(p.gulika.end)}</b></div>
       <div><small>${esc(t("abhijit"))}</small><b class="good">${esc(p.abhijit.start)}–${esc(p.abhijit.end)}</b>${p.abhijit.note_hi ? `<small>${esc(hi() ? p.abhijit.note_hi : p.abhijit.note_en)}</small>` : ""}</div>
-    </div><p class="muted"><span class="cite" title="Surya Siddhanta">panchang-five</span> <span class="cite">rahu-kaal</span> <span class="cite">abhijit</span> · ${esc(p.method)}</p></div>`;
+    </div><p class="muted">${cite("panchang-five")} ${cite("rahu-kaal")} ${cite("abhijit")} · ${esc(p.method)}</p></div>`;
 }
 rerenders.panchang = renderPanchang;
 $("#p-go").addEventListener("click", loadPanchang);
@@ -206,7 +273,7 @@ function renderMatch() {
   const m = lastMatch; if (!m) return;
   const rows = Object.entries(m.kootas).map(([k, v]) => {
     const who = v.bride && v.groom ? `${esc(Array.isArray(v.bride) ? (hi() ? v.bride[0] : v.bride[1]) : pl(v.bride))} / ${esc(Array.isArray(v.groom) ? (hi() ? v.groom[0] : v.groom[1]) : pl(v.groom))}` : esc(v.relation || "");
-    return `<tr><td>${esc(hi() ? v.name_hi : k.replace("_", " "))}</td><td>${who}</td><td><b class="${v.points === 0 ? "warn" : ""}">${v.points}</b> / ${v.max}</td><td><span class="cite">${esc(v.rule)}</span></td></tr>`;
+    return `<tr><td>${esc(hi() ? v.name_hi : k.replace("_", " "))}</td><td>${who}</td><td><b class="${v.points === 0 ? "warn" : ""}">${v.points}</b> / ${v.max}</td><td>${cite(v.rule)}</td></tr>`;
   }).join("");
   const mg = m.manglik;
   const mgTxt = (x) => (x.manglik ? `<span class="warn">${esc(t("yes"))}</span>` : `<span class="good">${esc(t("no"))}</span>`);
@@ -214,11 +281,11 @@ function renderMatch() {
       <div><h3>${esc(t("total"))}: ${m.total} / 36</h3><b>${esc(hi() ? m.verdict_hi : m.verdict_en)}</b>
       <p class="muted">${esc(t("bride"))}: ${esc(pick(m.bride, "sign"))}, ${esc(pick(m.bride, "nakshatra"))} · ${esc(t("groom"))}: ${esc(pick(m.groom, "sign"))}, ${esc(pick(m.groom, "nakshatra"))}</p></div></div>
     <div class="card"><table><tr><th>${esc(t("koota"))}</th><th>${esc(t("bride"))} / ${esc(t("groom"))}</th><th>${esc(t("points"))}</th><th></th></tr>${rows}</table>
-      ${m.notes.map((n) => `<p class="good">✓ ${esc(hi() ? n.hi : n.en)} <span class="cite">${esc(n.rule)}</span></p>`).join("")}</div>
+      ${m.notes.map((n) => `<p class="good">✓ ${esc(hi() ? n.hi : n.en)} ${cite(n.rule)}</p>`).join("")}</div>
     <div class="card"><h3>${esc(t("manglik"))}</h3><p>${esc(t("bride"))}: ${mgTxt(mg.bride)} · ${esc(t("groom"))}: ${mgTxt(mg.groom)}
       ${mg.balanced ? "" : `<br><span class="warn">${hi() ? "केवल एक पक्ष मांगलिक है: परंपरा में इस पर विचार किया जाता है।" : "Only one side is Manglik: tradition weighs this."}</span>`}
-      <span class="cite">manglik-houses</span> <span class="cite">manglik-matching</span></p>
-      <p class="muted">${hi() ? "मांगलिक दोष परवर्ती परंपरा है, BPHS में नहीं। केवल अंकों से निर्णय न लें।" : "Manglik is a later tradition, not in BPHS. Do not decide on the score alone."} <span class="cite">ashtakoota-threshold</span></p></div>`;
+      ${cite(mg.bride.rule)} ${cite(mg.rule)}</p>
+      <p class="muted">${hi() ? "मांगलिक दोष परवर्ती परंपरा है, BPHS में नहीं। केवल अंकों से निर्णय न लें।" : "Manglik is a later tradition, not in BPHS. Do not decide on the score alone."} ${cite(m.rule)}</p></div>`;
 }
 rerenders.match = renderMatch;
 
@@ -243,7 +310,7 @@ function renderKundli() {
   const cur = r.dasha.current.map((p) => pl(p.lord)).join(" › ");
   const dashaRows = r.dasha.periods.map((p) => `<details ${r.dasha.current[0] && r.dasha.current[0].lord === p.lord && r.dasha.current[0].start === p.start ? "open" : ""}><summary><b>${esc(pl(p.lord))}</b> ${esc(p.start)} → ${esc(p.end)}</summary>
       <table>${(p.sub || []).map((s) => `<tr><td>${esc(pl(p.lord))}–${esc(pl(s.lord))}</td><td>${esc(s.start)}</td><td>${esc(s.end)}</td></tr>`).join("")}</table></details>`).join("");
-  const yogas = r.yogas.length ? r.yogas.map((y) => `<p><b>${esc(hi() ? y.name_hi : y.name_en)}</b>: ${esc(hi() ? y.why_hi : y.why_en)} <span class="cite">${esc(y.rule)}</span></p>`).join("") : `<p class="muted">${esc(t("none_found"))}</p>`;
+  const yogas = r.yogas.length ? r.yogas.map((y) => `<p><b>${esc(hi() ? y.name_hi : y.name_en)}</b>: ${esc(hi() ? y.why_hi : y.why_en)} ${cite(y.rule)}</p>`).join("") : `<p class="muted">${esc(t("none_found"))}</p>`;
   const d = r.doshas, ss = d.sade_sati;
   const jp = r.janma_panchang;
   $("#k-out").innerHTML = `<div class="card"><div class="kv">
@@ -255,17 +322,17 @@ function renderKundli() {
     <div class="card"><div class="seg" id="k-style"><button data-s="north" class="${chartStyle === "north" ? "on" : ""}">उत्तर भारतीय</button><button data-s="south" class="${chartStyle === "south" ? "on" : ""}">दक्षिण भारतीय</button></div>
       <div class="seg" id="k-div"><button data-d="" class="${chartDiv === "" ? "on" : ""}">D1 लग्न</button><button data-d="_d9" class="${chartDiv === "_d9" ? "on" : ""}">D9 नवांश</button></div>
       <div class="charts" style="margin-top:10px">${svg}</div>
-      <p class="muted">${esc(k.method)} · ${esc(k.ayanamsa.name)} ${esc(k.ayanamsa.dms)} <span class="cite">method-lahiri</span></p></div>
+      <p class="muted">${esc(k.method)} · ${esc(k.ayanamsa.name)} ${esc(k.ayanamsa.dms)} ${cite("method-lahiri")}</p></div>
     <div class="card" style="overflow-x:auto"><h3>${esc(t("planets"))}</h3><table><tr><th></th><th>${esc(t("sign"))}</th><th>${esc(t("degree"))}</th><th>${esc(t("nakshatra"))}</th><th>${esc(t("house"))}</th><th></th></tr>${rows}</table></div>
-    <div class="card"><h3>${esc(t("dasha"))}</h3>${dashaRows}<p class="muted"><span class="cite">vimshottari</span></p></div>
+    <div class="card"><h3>${esc(t("dasha"))}</h3>${dashaRows}<p class="muted">${cite("vimshottari")}</p></div>
     <div class="card"><h3>${esc(t("yogas"))}</h3>${yogas}</div>
     <div class="card"><h3>${esc(t("doshas"))}</h3>
       <p><b>${esc(t("manglik"))}</b>: ${d.manglik.manglik ? `<span class="warn">${esc(t("yes"))}</span>` : `<span class="good">${esc(t("no"))}</span>`}
         (${hi() ? "लग्न से" : "from Lagna"} ${d.manglik.from.lagna.house}, ${hi() ? "चंद्र से" : "from Moon"} ${d.manglik.from.moon.house})
-        ${d.manglik.exceptions.map((e) => ` · ${esc(hi() ? e.hi : e.en)}`).join("")} <span class="cite">manglik-houses</span></p>
-      <p><b>${esc(t("kaal_sarp"))}</b>: ${d.kaal_sarp.present ? esc(hi() ? d.kaal_sarp.type_hi : d.kaal_sarp.type_en) : esc(t("no"))} <span class="cite">kaal-sarp</span></p>
+        ${d.manglik.exceptions.map((e) => ` · ${esc(hi() ? e.hi : e.en)} ${cite(e.rule)}`).join("")} ${cite(d.manglik.rule)}</p>
+      <p><b>${esc(t("kaal_sarp"))}</b>: ${d.kaal_sarp.present ? esc(hi() ? d.kaal_sarp.type_hi : d.kaal_sarp.type_en) : esc(t("no"))} ${cite(d.kaal_sarp.rule)}</p>
       <p><b>${esc(t("sade_sati"))}</b>: ${ss.active ? `<span class="warn">${esc(ss.phase_hi)}</span>` : esc(t("no"))}${ss.dhaiya ? (hi() ? " · ढैया चल रही है" : " · Dhaiya running") : ""}
-        ${ss.current ? ` (${esc(ss.current.start)} → ${esc(ss.current.end || "")})` : ss.next ? ` · ${hi() ? "अगली" : "next"}: ${esc(ss.next.start)} → ${esc(ss.next.end || "")}` : ""} <span class="cite">sade-sati</span></p></div>
+        ${ss.current ? ` (${esc(ss.current.start)} → ${esc(ss.current.end || "")})` : ss.next ? ` · ${hi() ? "अगली" : "next"}: ${esc(ss.next.start)} → ${esc(ss.next.end || "")}` : ""} ${cite(ss.rule)}</p></div>
     <button class="go wide" id="k-ask">${esc(t("ask_about"))}</button>`;
   $$("#k-style button").forEach((b) => b.addEventListener("click", () => { chartStyle = b.dataset.s; renderKundli(); }));
   $$("#k-div button").forEach((b) => b.addEventListener("click", () => { chartDiv = b.dataset.d; renderKundli(); }));
@@ -287,11 +354,13 @@ async function loadRashifal() {
 function renderRashifal() {
   const r = lastRashifal; if (!r) return;
   const stars = "★".repeat(Math.round(r.stars)) + "☆".repeat(5 - Math.round(r.stars));
-  const lines = r.lines.map((l) => `<p><span class="${l.favourable ? "good" : "warn"}">${l.favourable ? "▲" : "▼"}</span> <b>${esc(pl(l.planet))}</b> (${l.house}): ${esc(hi() ? l.hi : l.en)} <span class="cite">${esc(l.rule)}</span></p>`).join("");
-  const days = r.good_days ? `<p><b>${esc(t("good_days"))}</b>: ${esc(r.good_days.join(", "))}</p><p><b>${esc(t("careful_days"))}</b>: ${esc(r.careful_days.join(", "))}</p>` : "";
+  const chapter = hi() ? "फलदीपिका, अध्याय 26" : "Phaladeepika, Adhyaya 26";
+  const example = r.lines[0];
+  const lines = r.lines.map((l) => `<p><span class="${l.favourable ? "good" : "warn"}">${l.favourable ? "▲" : "▼"}</span> <b>${esc(pl(l.planet))}</b> (${l.house}): ${esc(hi() ? l.hi : l.en)} ${cite(l.rule)}</p>`).join("");
+  const days = r.good_days ? `<p><b>${esc(t("good_days"))}</b>: ${esc(r.good_days.join(", "))}</p><p><b>${esc(t("careful_days"))}</b>: ${esc(r.careful_days.join(", "))} ${cite(r.rule_days)}</p>` : "";
   const lucky = r.lucky ? `<p><b>${esc(t("lucky"))}</b>: ${r.lucky.number} · ${esc(hi() ? r.lucky.colour_hi : r.lucky.colour_en)} <small class="muted">(${hi() ? "परंपरागत संबंध" : r.lucky.note})</small></p>` : "";
   $("#r-out").innerHTML = `<div class="card"><h3>${esc(signName(rSign))} · ${esc(r.date || r.start + " → " + r.end)}</h3><div class="stars">${stars}</div>${lines}${days}${lucky}
-    <p class="muted">${hi() ? "यह राशिफल आपकी चंद्र राशि से ग्रहों के वास्तविक गोचर पर आधारित है (फलदीपिका, अध्याय 26)।" : "Based on the planets' real transits from your Moon sign (Phaladeepika, Adhyaya 26)."}</p></div>`;
+    <p class="muted">${hi() ? "यह राशिफल आपकी चंद्र राशि से ग्रहों के वास्तविक गोचर पर आधारित है।" : "Based on the planets' real transits from your Moon sign."} ${example ? cite(example.rule, chapter + " · " + pl(example.planet)) : ""}</p></div>`;
 }
 rerenders.rashifal = renderRashifal;
 
@@ -309,16 +378,26 @@ function showChartNote() {
 $("#a-go").addEventListener("click", async () => {
   const q = $("#a-q").value.trim(); if (q.length < 2) return;
   const out = $("#a-out"); busy(out);
+  lastAsk = null;
   try {
-    const r = await api("/api/ask", { question: q, birth: lastBirth, lang: hi() ? "hi" : "en" });
-    const body = esc(r.answer).replace(/\[([A-Za-z0-9:.\-]+)\]/g, '<span class="cite">$1</span>');
-    const mode = r.mode === "no-source" ? t("no_source") : r.mode === "refused" ? t("refused") : r.mode.startsWith("llm") ? t("mode_llm") : t("mode_rule");
-    const facts = r.facts.map((f) => `<li><span class="cite">${esc(f.id)}</span> ${esc(hi() ? f.hi : f.en)}</li>`).join("");
-    const srcs = r.sources.map((s) => `<li><span class="cite">${esc(s.id)}</span> ${esc(s.cite)} <span class="lvl ${esc(s.checked)}">${esc((LVL[s.checked] || LVL.text)[LANGS.indexOf(lang)])}</span></li>`).join("");
-    out.innerHTML = `<div class="card"><p class="answer">${body}</p><p class="muted">${esc(mode)}</p>
-      ${facts ? `<h3>${hi() ? "कुंडली के तथ्य" : "Chart facts"}</h3><ul>${facts}</ul>` : ""}${srcs ? `<h3>${esc(t("sources"))}</h3><ul>${srcs}</ul>` : ""}</div>`;
+    lastAsk = await api("/api/ask", { question: q, birth: lastBirth, lang: hi() ? "hi" : "en" });
+    renderAsk();
   } catch (e) { fail(out, e); }
 });
+
+function renderAsk() {
+  const r = lastAsk; if (!r) return;
+  const out = $("#a-out");
+  const supplied = new Set([...r.facts, ...r.sources].map((item) => item.id));
+  const body = esc(r.answer).replace(/\[([A-Za-z0-9०-९:.\-]+)\]/g,
+    (match, id) => supplied.has(id) ? cite(id) : match);
+  const mode = r.mode === "no-source" ? t("no_source") : r.mode === "refused" ? t("refused") : r.mode.startsWith("llm") ? t("mode_llm") : t("mode_rule");
+  const facts = r.facts.map((f) => `<li>${cite(f.id)} ${esc(hi() ? f.hi : f.en)}</li>`).join("");
+  const srcs = r.sources.map((s) => `<li>${cite(s.id)} ${reference(s)} ${level(s)}</li>`).join("");
+  out.innerHTML = `<div class="card"><p class="answer">${body}</p><p class="muted">${esc(mode)}</p>
+    ${facts ? `<h3>${hi() ? "कुंडली के तथ्य" : "Chart facts"}</h3><ul>${facts}</ul>` : ""}${srcs ? `<h3>${esc(t("sources"))}</h3><ul>${srcs}</ul>` : ""}</div>`;
+}
+rerenders.ask = renderAsk;
 
 // ---------- gate and privacy ----------
 const gate = $("#gate");

@@ -33,3 +33,12 @@ Never do: Start with `Read`, `cat`, `ls -R`, `find`, `grep -r`, or `rg` on sourc
 
 **Branches (mandatory):** work on `Ideas/NewFeatures` (create it from `main` if it is missing); commit and push every change there. Never commit or push to `main`: the owner merges. Create no other branch or pull request unless the owner asks. `architecture-atlas` and `obsidian-brain` are the exception: they use `main` only. Read any other repository only from its `main`.
 <!-- mcp-hub:graph-first:end -->
+
+<!-- orchestrator:project:begin -->
+## Project build, run and test
+
+- On 64-bit Intel or AMD Windows, extract the project to a writable folder and double-click `start.bat`. First setup needs internet; later starts use the stamped `.venv` and cached JPL data offline. Keep the window open while using the app.
+- Ollama is optional. Double-click `get-model.bat` to set up the same environment and pull missing local models; the app can answer from cited rules without them. `GET /api/model` only reports model status.
+- For development, install Python 3.11 and uv, create `.venv` and install `.[dev]` as described in README. Run `make test-unit` for tests or `bash scripts/check.sh` for lint and tests; `--llm` adds local model checks.
+- The Windows double-click and offline flow still require the manual Windows release checklist in README.
+<!-- orchestrator:project:end -->

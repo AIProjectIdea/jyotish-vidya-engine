@@ -81,10 +81,16 @@ def add(path: Path, work: str, edition: str, licence: str) -> dict:
 
 def load() -> list[dict]:
     items = []
+    counts = {}
     for f in sorted(folder().glob("*.jsonl")):
         for line in f.read_text(encoding="utf-8").splitlines():
             if line.strip():
-                items.append(json.loads(line))
+                item = json.loads(line)
+                base = item["id"]
+                counts[base] = counts.get(base, 0) + 1
+                if counts[base] > 1:
+                    item["id"] = f"{base}-{counts[base]}"
+                items.append(item)
     return items
 
 
