@@ -25,7 +25,7 @@ from . import dasha, doshas, yogas
 from .constants import NAKSHATRAS, PLANET_NAMES, SIGNS
 from .guard import CITE as _CITE
 from .guard import barred_outcome, check_support, normalize, refused_topic, sentences
-from .knowledge import CHECK_HI, NO_VERSE_LEVELS, citation, rules
+from .knowledge import CHECK_HI, NO_VERSE_LEVELS, citation, rules, vectors
 from .knowledge import corpus as corpus_mod
 from .kundli import Kundli
 
@@ -126,12 +126,18 @@ def documents() -> list[dict]:
         if c["verse"]:
             hi.append(f"श्लोक {c['verse']}")
             en.append(f"Verse {c['verse']}")
+        if c.get("kind") == "note":
+            hi.append("टिप्पणी")
+            en.append("Note")
+        if c.get("page"):
+            hi.append(f"पृष्ठ {c['page']}")
+            en.append(f"Page {c['page']}")
         locus_hi = ", ".join(hi) or "क्रमांक उपलब्ध नहीं"
         locus_en = ", ".join(en) or "Unnumbered passage"
         docs.append(
             {
                 "id": c["id"],
-                "kind": "verse",
+                "kind": c.get("kind", "verse"),
                 "title": c["work"],
                 "title_hi": c["work"],
                 "title_en": c["work"],
@@ -142,7 +148,12 @@ def documents() -> list[dict]:
                 "text_hi": c["text"],
                 "text_en": c["text"],
                 "cite": f"{work}, {locus_hi}",
-                "checked": "text",
+                "checked": "verse" if corpus_mod.verified(c) else "unchecked",
+                **(
+                    {"page": c["page"], "ocr": c["ocr"], "proof_url": c["source"]["proof_url"]}
+                    if c.get("source")
+                    else {}
+                ),
                 "search": c["text"],
             }
         )
@@ -243,7 +254,10 @@ def _embed(texts: list[str]) -> list[list[float]] | None:
 def _embeddings():
     idx = _index()
     if idx.embeddings is None:
-        idx.embeddings = _embed([d["search"][:2000] for d in idx.docs])
+        try:
+            idx.embeddings = vectors.build(EMBED_MODEL, [d["search"] for d in idx.docs], _embed)
+        except OSError:
+            return None
     return idx.embeddings
 
 
@@ -279,7 +293,10 @@ def retrieve(query: str, k: int = 6, boost: set[str] | None = None, semantic: bo
     if semantic:
         vecs = _embeddings()
         q = _embed([query]) if vecs else None
-        if vecs and q:
+        if vecs and q and not vectors.valid(q[0], len(vecs[0])):
+            idx.embeddings = None
+            vectors.invalidate(EMBED_MODEL)
+        elif vecs and q:
             score = [0.5 * s + 0.5 * max(0.0, _cos(q[0], v)) for s, v in zip(score, vecs, strict=True)]
     boost = boost or set()
     ranked = sorted(eligible, key=lambda i: -(score[i] + (0.35 if idx.docs[i]["id"] in boost else 0)))

@@ -83,17 +83,17 @@ def test_health_money_death_questions_are_refused(q):
     assert r["mode"] == "refused" and r["sources"][0]["id"] == "disclaimer"
 
 
-def test_corpus_refuses_copyrighted_and_splits_verses(tmp_path, monkeypatch):
+def test_corpus_refuses_copyrighted_and_splits_verses(tmp_path, monkeypatch, manifest):
     monkeypatch.setenv("JYOTISH_DATA_DIR", str(tmp_path))
     src = tmp_path / "text.txt"
     src.write_text(
-        "Chapter 1\n1. The first verse about the signs and their lords in full.\n"
+        "[page 1]\nChapter 1\n1. The first verse about the signs and their lords in full.\n"
         "2. The second verse about the planets and their natures.\n",
         encoding="utf-8",
     )
     with pytest.raises(ValueError):
-        corpus.add(src, "BPHS", "Santhanam 1984", "copyrighted")
-    out = corpus.add(src, "Test work", "own edition", "own-work")
+        corpus.add(src, manifest(src, work="BPHS", edition="Santhanam 1984", licence="copyrighted"))
+    out = corpus.add(src, manifest(src, work="Test work", edition="own edition"))
     assert out["chunks"] == 2
     items = corpus.load()
     assert [(c["chapter"], c["verse"]) for c in items] == [("1", "1"), ("1", "2")]
@@ -292,7 +292,7 @@ def test_safe_verse_metadata_and_exclusions(monkeypatch):
             text_hi="Mars in Aries",
             text_en="Mars in Aries",
             cite="Work (Ed), अध्याय 3, श्लोक 2",
-            checked="text",
+            checked="unchecked",
             search="Mars in Aries",
         )
     ]
@@ -340,11 +340,12 @@ def test_retrieval_without_ollama_matches_keyword_search(monkeypatch):
 
 def test_embeddings_retry_failure_and_cache_success(monkeypatch):
     rag.reload()
-    attempts = iter([None, [[1.0]]])
+    expected = [[1.0]] * len(rag._index().docs)
+    attempts = iter([None, expected])
     monkeypatch.setattr(rag, "_embed", lambda texts: next(attempts))
     try:
         assert rag._embeddings() is None
-        assert rag._embeddings() == [[1.0]]
-        assert rag._embeddings() == [[1.0]]
+        assert rag._embeddings() == expected
+        assert rag._embeddings() == expected
     finally:
         rag.reload()

@@ -36,11 +36,11 @@ def test_rule_sources():
             assert record[f"locus_{lang}"] == rule["locus"]
 
 
-def test_repeated_verses(tmp_path, monkeypatch):
+def test_repeated_verses(tmp_path, monkeypatch, manifest):
     monkeypatch.setenv("JYOTISH_DATA_DIR", str(tmp_path))
     src = tmp_path / "verses.txt"
-    src.write_text("Chapter २\n१. पहला उदाहरण।\n१. दूसरा उदाहरण।", encoding="utf-8")
-    corpus.add(src, "Work", "Edition", "own-work")
+    src.write_text("[page 1]\nChapter २\n१. पहला उदाहरण।\n१. दूसरा उदाहरण।", encoding="utf-8")
+    corpus.add(src, manifest(src))
     rag.reload()
     try:
         ids = ["work-edition:२.१", "work-edition:२.१-2"]
@@ -48,7 +48,7 @@ def test_repeated_verses(tmp_path, monkeypatch):
         assert rag.check_support(f"पहला उदाहरण [{ids[0]}]।", {ids[0]: "पहला उदाहरण।"})[0]
         for cid, text in zip(ids, ["पहला उदाहरण।", "दूसरा उदाहरण।"], strict=True):
             record = source(cid)
-            assert record["kind"] == "verse" and record["checked"] == "text"
+            assert record["kind"] == "verse" and record["checked"] == "unchecked"
             assert record["text_hi"] == record["text_en"] == text
             assert "२" in record["locus_hi"] and "१" in record["locus_en"]
             assert record["work"] == "Work" and record["edition"] == "Edition"

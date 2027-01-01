@@ -34,6 +34,6 @@ Demand is real. Indian astrology apps had about 190 million downloads from Janua
 | Measure return visits for 30 days before investing more | **Open**: needs hosting and real users, which is the owner's decision |
 
 ## Still open (owner's decision)
-- Adding public-domain classical texts (for example Brihat Jataka, Chidambaram Iyer 1885) with `jyotish corpus add`. Each one must be read before it is added.
+- Adding public-domain classical texts (for example Brihat Jataka, Chidambaram Iyer 1885) with `jyotish corpus add`. Review the edition, source proof, page markers and numbering before import. Only a recorded human comparison with the printed page earns a checked verse badge.
 - A scholar to review the `unchecked` rules.
 - Hosting (any small server or the PC) and a domain.

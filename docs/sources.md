@@ -28,3 +28,38 @@ The Sanskrit verses are ancient. **Translations and commentaries are new works w
 The corpus is not shipped in this repository. It lives in the data folder (`JYOTISH_DATA_DIR`, default `~/.cache/jyotish-vidya`), and the owner adds texts with `jyotish corpus add`.
 
 The assistant and transit forecasts deliberately omit illness, injury, longevity and children from interpretations and search keys. The disclaimer can mention health to explain the limits of the service. The assistant excludes owner-added verses with barred terms from retrieval.
+
+## Page-based import
+
+Use UTF-8 text with a marker on its own line for each printed page. A page break can fall inside a verse.
+
+```text
+[page 7]
+Chapter 2
+1. First line
+[page 8]
+continues here.
+NOTES.
+Translator's comment.
+2. Next verse.
+```
+
+Use `numbering = "start"` for this format. For Sanskrit with numbers after the text, use `numbering = "end"` and delimiters such as `॥१॥`, `।।२।।` or `||3-4||`. Use a separate line for chapter headings and for `NOTES.`. Review OCR errors and numbered footnotes before importing. The parser treats a new leading number in start mode as a stanza. Long passages have numbered parts.
+
+Copy the field layout in [the 1885 edition template](../sources/brihat-jataka-1885.toml). Supply the actual work, edition, licence, HTTPS proof URL, and separate India and US clearance decisions and reasons. Both status fields must be `"cleared"`. The importer validates these declarations locally. It cannot establish legal clearance. Add `sha256` as a quoted lowercase hex digest of the exact text file bytes, including line endings. Compute it with
+
+```sh
+python -c "import hashlib,pathlib; print(hashlib.sha256(pathlib.Path('book.txt').read_bytes()).hexdigest())"
+jyotish corpus add book.txt --source source.toml
+jyotish corpus list
+```
+
+Inspect the returned warnings and excluded count. Stored JSONL includes the source record, printed page range and OCR status. After comparing the complete cited passage with the printed page or range, record the exact ID, range and reviewer. For example, run `jyotish corpus check work-edition:2.1 --page 7-8 --by "A. Reader"`. A CLI change becomes visible in a running server after restart. Older imports and notes remain unchecked. A check lapses when the passage or page changes.
+
+Optional local Ollama embeddings are cached under the data directory. A pending import can use lexical retrieval immediately. A later semantic query retries missing vectors.
+
+### Brihat Jataka, Foster Press, Madras, 1885
+
+[Wellcome Collection](https://wellcomecollection.org/works/afmgm695) lists this translation under a Public Domain Mark. The repository template does not include verified file hashes. Run `python scripts/fetch_brihat_jataka.py` with network access to stage a new `brihat-jataka-1885` directory under the data directory. The script expects consecutive printed pages 1–236 and writes the PDF, marked OCR and a source TOML with both hashes. It stops on missing pages or resources. It does not mark any verse checked.
+
+Compare headings and numbers against the scan before importing. Record any corrections with their pages in the manifest and recompute the text hash after edits. Keep `scan.pdf` beside the manifest for scan hash verification. Run the import commands from that directory. The OCR and scan stay outside Git.

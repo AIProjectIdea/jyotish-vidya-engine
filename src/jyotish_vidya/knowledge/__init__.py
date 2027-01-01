@@ -9,7 +9,6 @@ from pathlib import Path
 CHECK_LEVELS = ("verse", "chapter", "unchecked", "tradition", "method")
 NO_VERSE_LEVELS = {"tradition", "unchecked", "method"}
 CHECK_HI = {
-    "text": "मूल पाठ",
     "verse": "श्लोक सत्यापित",
     "chapter": "अध्याय सत्यापित",
     "unchecked": "अभी सत्यापित नहीं",

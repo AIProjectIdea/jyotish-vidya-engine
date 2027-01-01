@@ -76,7 +76,7 @@ const SIGNS_HL = ["Mesh", "Vrishabh", "Mithun", "Kark", "Simha", "Kanya", "Tula"
 const signName = (i) => (lang === "hi" ? SIGNS_HI : lang === "hinglish" ? SIGNS_HL : SIGNS_EN)[i];
 const PL = { sun: ["सूर्य", "Surya", "Sun"], moon: ["चंद्र", "Chandra", "Moon"], mars: ["मंगल", "Mangal", "Mars"], mercury: ["बुध", "Budh", "Mercury"], jupiter: ["गुरु", "Guru", "Jupiter"], venus: ["शुक्र", "Shukra", "Venus"], saturn: ["शनि", "Shani", "Saturn"], rahu: ["राहु", "Rahu", "Rahu"], ketu: ["केतु", "Ketu", "Ketu"] };
 const pl = (k) => (PL[k] ? PL[k][LANGS.indexOf(lang)] : k);
-const LVL = { verse: ["श्लोक सत्यापित", "verse checked", "verse checked"], chapter: ["अध्याय सत्यापित", "chapter checked", "chapter checked"], unchecked: ["अभी सत्यापित नहीं", "not yet checked", "not yet checked"], tradition: ["परंपरा", "parampara", "tradition"], method: ["गणना विधि", "method", "method"], text: ["मूल पाठ", "original text", "original text"] };
+const LVL = { verse: ["श्लोक सत्यापित", "verse checked", "verse checked"], chapter: ["अध्याय सत्यापित", "chapter checked", "chapter checked"], unchecked: ["अभी सत्यापित नहीं", "not yet checked", "not yet checked"], tradition: ["परंपरा", "parampara", "tradition"], method: ["गणना विधि", "method", "method"] };
 
 async function api(path, body) {
   const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});

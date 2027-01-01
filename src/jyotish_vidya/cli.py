@@ -6,7 +6,7 @@ jyotish kundli 1990-08-15 06:30 --place Delhi
 jyotish panchang [--date 2026-12-28] --place Varanasi
 jyotish match BRIDE_DATE TIME PLACE GROOM_DATE TIME PLACE
 jyotish ask "मेरी साढ़ेसाती कब है?" --birth 1990-08-15 06:30 --place Delhi
-jyotish corpus add FILE --work "Brihat Jataka" --edition "N. Chidambaram Iyer, 1885" --licence public-domain
+jyotish corpus add FILE --source FILE.toml
 jyotish corpus list
 """
 
@@ -72,9 +72,11 @@ def main(argv: list[str] | None = None) -> None:
     csub = c.add_subparsers(dest="action", required=True)
     add = csub.add_parser("add")
     add.add_argument("file")
-    add.add_argument("--work", required=True)
-    add.add_argument("--edition", required=True)
-    add.add_argument("--licence", required=True)
+    add.add_argument("--source", required=True)
+    check = csub.add_parser("check")
+    check.add_argument("id")
+    check.add_argument("--page", required=True)
+    check.add_argument("--by", required=True)
     csub.add_parser("list")
     args = ap.parse_args(argv)
 
@@ -104,8 +106,9 @@ def main(argv: list[str] | None = None) -> None:
         _print(rag.answer(args.question, ch, lang=args.lang, use_llm=not args.no_llm))
     elif args.cmd == "corpus":
         if args.action == "add":
-            _print(corpus.add(Path(args.file), args.work, args.edition, args.licence))
-            rag.reload()
+            _print(corpus.add(Path(args.file), Path(args.source)))
+        elif args.action == "check":
+            _print(corpus.check(args.id, args.page, args.by))
         else:
             _print(corpus.listing())
 
