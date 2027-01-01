@@ -6,7 +6,9 @@
   ],
   "databases": [],
   "external_apis": [
-    {"name": "PyPI JSON API", "address": "https://pypi.org/pypi/uv/0.8.22/json", "purpose": "Windows bootstrap obtains metadata and the download URL for the pinned uv wheel"}
+    {"name": "PyPI JSON API", "address": "https://pypi.org/pypi/uv/0.8.22/json", "purpose": "Windows bootstrap obtains metadata and the download URL for the pinned uv wheel"},
+    {"name": "Wellcome Collection API", "address": "https://api.wellcomecollection.org", "purpose": "Optional staging of catalogue metadata for the 1885 Brihat Jataka"},
+    {"name": "Wellcome IIIF", "address": "https://iiif.wellcomecollection.org", "purpose": "Optional staging of the edition's manifest, scan PDF and page OCR"}
   ],
   "external_downloads": ["NASA JPL DE440s ephemeris on first setup", "Python and project dependencies during environment setup", "Optional Ollama models via get-model.bat"]
 }

@@ -1,20 +1,14 @@
 # Plan: Make verse import accurate and traceable, then ingest the 1885 Brihat Jataka
 
-Why: No classical book is in the corpus. The splitter (corpus.py:18) only finds a number at the start of a line, so Sanskrit numbering at the end of a verse is missed. Devanagari verse numbers would produce IDs that the citation pattern (rag.py:318) rejects. Long chunks are cut silently at 1500 character
+**Status:** The importer, reproducible staging, citation checks and associated tests are implemented. The repository does not record a completed scan review or book import; the corpus is local to each data directory. The edition's hashes are not pinned in the template, and the translator's death date remains unverified. Do not treat ingestion or legal clearance as established by the implementation.
+
+Why: The earlier splitter missed Sanskrit numbering at the end of a verse, citation IDs did not support Devanagari numbers, and long chunks could be truncated.
 - Tests cover end-of-verse ॥१॥ numbering, Devanagari digits, unique IDs and no silent truncation
 - Import refuses a source without edition, licence, India and US status, proof URL and file hash
 - Each verse carries a page reference and a checked or unchecked OCR flag, and only page-checked verses can be shown as 'verse checked'
 - Embeddings are built at import and reused after a restart
 
-## Changes to make
-
-# Plan: finish the verse import, then ingest the 1885 Brihat Jataka
-
-Most of this task is already built in `95d0c3b`, `61c8034` and `f34c40c`. This plan closes the gaps I found and doesn't rebuild anything. It fits ADR 0001 and ADR 0002.
-
-I edited nothing. Running tests, listing the corpus and calling Wellcome all needed approval, so these are findings from reading the code. Saved results show no failures in the last pytest run and a mutation score of 1899/2553 (74.4%).
-
-## Gaps found
+## Gaps addressed in code
 
 | # | Gap | Where |
 |---|---|---|
@@ -25,7 +19,9 @@ I edited nothing. Running tests, listing the corpus and calling Wellcome all nee
 | E | If embedding fails partway, all finished batches are lost. | `vectors.py:54-63` |
 | F | `corpus add`, `check` and `list` have no command-line test. | `cli.py` |
 
-## Steps
+## Implementation and remaining work
+
+Steps 1–5 and 7 describe the implemented changes; the test table below names tests now present. Step 6 and the import/restart check in step 8 remain unverified until their results are recorded. Test execution and historical test-first order are not established by this plan.
 
 1. **Commit failing tests first** for gaps A–F, in `tests/test_corpus_import.py` and `tests/test_knowledge_rag.py`. Existing assertions stay as they are.
 
@@ -74,13 +70,12 @@ Tests are in `tests/test_corpus_import.py` unless noted.
 | Embeddings | `test_restart`, `test_cache_damage_and_batching` | `test_partial_embedding_resumes` |
 | Ingest | `test_wellcome_staging`, `test_wellcome_v2` | `test_corrections_apply_once`, `test_raw_and_final_hashes` |
 
-## Decisions for Kumar
+## Outstanding source decision
 
 1. **Is the India status acceptable?** The template says `cleared`, but also says the translator's death date is unverified. Copyright would still apply only if they lived past 1966, and they were already a graduate in 1885. I recommend accepting it, with that reasoning recorded. Step 6 depends on your answer.
-2. **Can the two rules lose their "verse checked" badge?** I recommend yes, because the criterion and ADR 0002 both require a real check. Scores don't change.
+The two rules now have `unchecked` status pending page evidence; their scores do not change.
 
 ## Limits
 
 - **Test order:** the earlier commits added tests and code together. Only the new gaps can be test-first without rewriting history.
 - **Hidden verses:** the topic filter also hides verses that mention the sign Cancer, and any passage containing square brackets. I'll report the count but not loosen the filter.
-- **Not read:** `HANDOFF.md`, `docs/architecture.md` and `.agents/skills/` don't exist here. Access to your Obsidian note wasn't granted.
