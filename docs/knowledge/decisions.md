@@ -4,6 +4,7 @@ Agents read this before every task, so keep it short: newest first, one line eac
 20 lines. Move older lines to `decisions-archive.md` in this folder.
 
 <!-- - YYYY-MM-DD: what was decided. Why: the reason. -->
+- 2027-01-01: Include the full cited match summary after one eligible fact so narrow questions cannot hide doshas. See ADR 0002.
 
 - 2027-01-01: Read Wellcome PrintSpace in position order to exclude margins. Hash the marked OCR before and after page-specific corrections so edits can be reproduced. Require page evidence for verse-level rules.
 - 2027-01-01: Remove running headers during Wellcome staging so they cannot pollute continuing verses. After NOTES in end mode, text on a numbered line starts a verse and a bare marker closes the note.

@@ -23,3 +23,12 @@ Language models invent planetary positions and classical references such as "BPH
 2. Require each fact or passage to cover at least half the question's distinct content terms by inverse document frequency. Unseen terms carry maximum weight. BM25 and optional local embeddings rank eligible passages only. The disclaimer is reserved for refusals.
 3. With no eligible evidence, return `no-source` with empty facts and sources and skip Ollama. The model can also abstain with `NO_SOURCE`.
 4. Require a final citation and a matching complete sentence from each cited source. Only a computed fact can support a personal claim. A computed Manglik status may omit the explanation if polarity is preserved. Retry once, then quote eligible sources directly. This conservative check can reject valid paraphrases. Lexical matching alone cannot establish that a passage answers every aspect of a question.
+
+## Amendment 2027-01-01 — answers about a displayed result
+
+For matching, require one computed fact to meet the weighted half-term threshold before answering.
+Then include the total, doshas, exceptions, evidence limits and the threshold rule's caution
+even when they individually fall below that threshold. This keeps a narrow question from hiding
+an unresolved dosha. Other kootas and each panchang fact still require individual coverage.
+Use deterministic cited sentences without model generation for these two contexts.
+The single-chart limits and all refusal and sentence support checks remain in force.

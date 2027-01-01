@@ -53,7 +53,16 @@ class MatchRequest(BaseModel):
     groom: Birth
 
 
+class PanchangRequest(BaseModel):
+    day: str = Field(min_length=10, max_length=10)
+    lat: float = Field(ge=-66.5, le=66.5)
+    lon: float = Field(ge=-180, le=180)
+    tz: str = "Asia/Kolkata"
+
+
 class AskRequest(BaseModel):
+    match: MatchRequest | None = None
+    panchang: PanchangRequest | None = None
     question: str = Field(min_length=2, max_length=500)
     birth: Birth | None = None
     lang: str = "hi"
@@ -141,6 +150,8 @@ def panchang_endpoint(
 ) -> dict:
     try:
         d = date.fromisoformat(day) if day else datetime.now(ZoneInfo(tz)).date()
+        if not 1850 <= d.year <= 2149:
+            raise ValueError("dates from 1850 to 2149 are supported")
         return panchang.compute(d, lat, lon, tz, place)
     except (ValueError, ZoneInfoNotFoundError) as exc:
         raise HTTPException(422, str(exc)) from exc
@@ -167,8 +178,14 @@ def rashifal_endpoint(
 @app.post("/api/ask")
 def ask_endpoint(a: AskRequest, response: Response) -> dict:
     _private(response)
+    if sum(x is not None for x in (a.birth, a.match, a.panchang)) > 1:
+        raise HTTPException(422, "Choose one question context")
+    pair = match_endpoint(a.match, response) if a.match else None
+    day = panchang_endpoint(**a.panchang.model_dump()) if a.panchang else None
     k = a.birth.chart() if a.birth else None
-    return rag.answer(a.question, k, lang="hi" if a.lang == "hi" else "en", use_llm=a.use_llm)
+    return rag.answer(
+        a.question, k, lang="hi" if a.lang == "hi" else "en", use_llm=a.use_llm, match=pair, panchang=day
+    )
 
 
 @app.get("/api/source")

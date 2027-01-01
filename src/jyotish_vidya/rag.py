@@ -21,8 +21,8 @@ from datetime import UTC, datetime
 from functools import lru_cache
 from http.client import HTTPException
 
-from . import dasha, doshas, yogas
-from .constants import NAKSHATRAS, PLANET_NAMES, SIGNS
+from . import context_facts, dasha, doshas, places, yogas
+from .constants import NAKSHATRAS, PLANET_NAMES, SIGNS, WEEKDAYS
 from .guard import CITE as _CITE
 from .guard import barred_outcome, check_support, normalize, refused_topic, sentences
 from .knowledge import CHECK_HI, NO_VERSE_LEVELS, citation, rules, vectors
@@ -498,6 +498,93 @@ REFUSAL = {
 }
 
 
+def _day_question(question, day):
+    """Remove verified context selectors before measuring topic coverage."""
+    q = normalize(question)
+    q = re.sub(r"\brahu\s+kal\b", "rahu kaal", q)
+    for en, hi, lat, lon, _ in places.PLACES:
+        for name in (en, hi):
+            pattern = r"(?<![\w\u0900-\u097f])" + re.escape(normalize(name)) + r"(?![\w\u0900-\u097f])"
+            if re.search(pattern, q):
+                if (lat, lon) != (day["lat"], day["lon"]):
+                    return ""
+                q = re.sub(pattern, " ", q)
+    for weekday in WEEKDAYS:
+        for name in weekday:
+            if normalize(name) in tokens(q):
+                if name not in day["vara"].values():
+                    return ""
+                q = q.replace(normalize(name), " ")
+    chosen = datetime.fromisoformat(day["date"])
+    for fmt in ("%Y-%m-%d", "%d-%m-%Y", "%d/%m/%Y", "%d %B %Y", "%d %b %Y", "%B %d, %Y"):
+        q = q.replace(chosen.strftime(fmt).casefold(), " ")
+    if any(c.isdigit() for c in q):
+        return ""
+    terms = set(tokens(q))
+    if terms.intersection(tokens("kal कल tomorrow yesterday आज aaj today परसों next previous")):
+        return ""
+    return q
+
+
+def _context_answer(question, lang, match, panchang):
+    if match is not None:
+        items = context_facts.match_facts(match)
+        if re.fullmatch(
+            r"should we marry|क्या हमें शादी करनी चाहिए|क्या हमें विवाह करना चाहिए|क्या शादी करनी चाहिए",
+            question.strip(" ?।").casefold(),
+        ):
+            question = "match score"
+    else:
+        question = _day_question(question, panchang)
+        items = context_facts.panchang_facts(panchang)
+    filler = set(
+        tokens(
+            "why this our did was apply applies time on at from until for there get till "
+            "क्यों कैसे कितने कितना क्या kyun kyon samay बजे समय tak तक तो"
+        )
+    )
+    if panchang is not None:
+        filler.update(
+            tokens("start starts end ends timings timing समाप्त रहेगा होगा है शुरू तक selected date day")
+        )
+    query = " ".join(t for t in tokens(question) if t not in filler)
+    words = [tokens(f["hi"] + " " + f["en"] + " " + f.pop("search")) for f in items]
+    # An unrecognised place must not ride along on a familiar time interval.
+    if panchang is not None and set(tokens(query)).difference(*words):
+        return _no_source(lang)
+    eligible = _relevant(query, words)
+    if match is not None:
+        # A shared word like "score" should not pull in every other scoring table.
+        names = {
+            key: tokens(key.replace("_", " ") + " " + k["name_hi"]) for key, k in match["kootas"].items()
+        }
+        requested = {
+            match["kootas"][key]["rule"]
+            for key, terms in names.items()
+            if set(terms).intersection(tokens(query))
+        }
+        if requested:
+            eligible = [i for i in eligible if items[i]["kind"] != "koota" or items[i]["rule"] in requested]
+    if not eligible:
+        return _no_source(lang)
+    selected = [items[i] for i in eligible]
+    passages = []
+    if match is not None:
+        selected = [f for i, f in enumerate(items) if i in eligible or f["kind"] != "koota"]
+        passages.append(source_record("ashtakoota-threshold"))
+    evidence = _sources(selected, passages, lang)
+    stop = "।" if lang == "hi" else "."
+    lines = []
+    for cid, source in evidence.items():
+        # Only the complete caution sentence, never the score bands.
+        sentence = sentences(source)[-1] if cid == "ashtakoota-threshold" else source
+        lines.append(f"{sentence.rstrip('।.!?')} [{cid}]{stop}")
+    text = "\n".join(lines)
+    if not check_citations(text, set(evidence))[0] or not check_support(text, evidence)[0]:
+        return _no_source(lang)
+    return dict(answer=text, mode="rule-only", facts=selected, sources=passages, rejected_draft_problems=[])
+
+
 def answer(
     question: str,
     k: Kundli | None = None,
@@ -505,6 +592,9 @@ def answer(
     use_llm: bool = True,
     timeout: float = 120.0,
     moment: datetime | None = None,
+    *,
+    match: dict | None = None,
+    panchang: dict | None = None,
 ) -> dict:
     lang = "hi" if lang == "hi" else "en"
     if refused_topic(question):
@@ -515,6 +605,8 @@ def answer(
             "sources": [source_record("disclaimer")],
             "rejected_draft_problems": [],
         }
+    if match is not None or panchang is not None:
+        return _context_answer(question, lang, match, panchang)
     chart = facts(k, moment) if k else []
     words = [tokens(f["hi"] + " " + f["en"]) for f in chart]
     fs = [

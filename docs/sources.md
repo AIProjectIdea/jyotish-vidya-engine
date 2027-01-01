@@ -67,3 +67,16 @@ Staging reads only ALTO PrintSpace lines, ordered by vertical then horizontal po
 Compare headings and numbers against the scan before importing. For each confirmed heading or number error, append a `[[corrections]]` table to the template with `page` (including scan position), `old`, `new` and `reason`. Include enough surrounding text for exactly one match on that page. Stage again into a fresh directory with `--output`. The correction log stays in the manifest.
 
 After review, copy `raw_sha256` and `sha256` from the staged manifest to the top of the template before any tables. Pin `scan_sha256` in Git only if two downloads match. Keep `scan.pdf` beside the manifest for scan hash verification. Run the import commands from that directory. The OCR and scan stay outside Git.
+
+## Questions about a displayed result
+
+Match answers cite the pair of inputs in bride/groom order and the score from the
+same table as the result card. Nadi and Bhakoot exceptions leave the points unchanged.
+The calculator does not evaluate Gana cancellation. It reports Mars from Venus but
+uses only Lagna and Moon for Manglik status. A one-sided result falls outside the
+two-Manglik balance rule. The answer gives no marriage verdict.
+
+Panchang facts use the selected civil date and local time, including the end date
+for a limb crossing midnight. Location labels come from the built-in coordinate
+list when coordinates match; otherwise they show the coordinates.
+The times come from the calculation. The linked rules explain the method or tradition.

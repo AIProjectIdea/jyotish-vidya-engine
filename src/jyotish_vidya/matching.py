@@ -27,7 +27,7 @@ from .constants import (
     vashya_group,
 )
 from .doshas import manglik
-from .kundli import Kundli
+from .kundli import Kundli, nakshatra_of
 
 MAX = {"varna": 1, "vashya": 2, "tara": 3, "yoni": 4, "graha_maitri": 5, "gana": 6, "bhakoot": 7, "nadi": 8}
 KOOTA_HI = {
@@ -142,12 +142,14 @@ def ashtakoota(bride_moon: float, groom_moon: float) -> dict:
         "verdict_hi": verdict[0],
         "verdict_en": verdict[1],
         "bride": {
+            "pada": nakshatra_of(bride_moon)[1],
             "sign_hi": SIGNS[bs][0],
             "sign_en": SIGNS[bs][1],
             "nakshatra_hi": NAKSHATRAS[bn][0],
             "nakshatra_en": NAKSHATRAS[bn][1],
         },
         "groom": {
+            "pada": nakshatra_of(groom_moon)[1],
             "sign_hi": SIGNS[gs][0],
             "sign_en": SIGNS[gs][1],
             "nakshatra_hi": NAKSHATRAS[gn][0],
