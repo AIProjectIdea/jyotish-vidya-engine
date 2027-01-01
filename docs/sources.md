@@ -22,7 +22,7 @@ The Sanskrit verses are ancient. **Translations and commentaries are new works w
 |---|---|---|
 | BPHS | Sanskrit from an old printed edition (for example the 1899 edition on Wikimedia Commons) | R. Santhanam's English translation (still sold) |
 | Phaladeepika | Sanskrit from an edition whose editor died more than 60 years ago | V. Subrahmanya Sastri's translation (copyright registered; translator's death year unknown) |
-| Brihat Jataka | N. Chidambaram Iyer's English translation (1885) | B.V. Raman's books (in copyright until 2058) |
+| Brihat Jataka | An edition with documented clearance in India and the US | B.V. Raman's books (in copyright until 2058) |
 | Saravali, Jataka Parijata | Old Sanskrit editions, checked book by book | Modern Hindi tikas |
 
 The corpus is not shipped in this repository. It lives in the data folder (`JYOTISH_DATA_DIR`, default `~/.cache/jyotish-vidya`), and the owner adds texts with `jyotish corpus add`.
@@ -60,7 +60,7 @@ Optional local Ollama embeddings are cached under the data directory. A pending 
 
 ### Brihat Jataka, Foster Press, Madras, 1885
 
-[Wellcome Collection](https://wellcomecollection.org/works/afmgm695) lists this translation under a Public Domain Mark. The repository template does not include verified file hashes. Run `python scripts/fetch_brihat_jataka.py` with network access to stage a new `brihat-jataka-1885` directory under the data directory. The script reads the PDF from the IIIF sequence and reconstructs lines from each canvas’s ALTO OCR. It writes the PDF, marked OCR and a source TOML with separate hashes for the scan, marked OCR before corrections and final text. Printed labels repeat and have gaps. Each marker includes the one-based scan position, such as `[page 2 (scan 34)]`, or just `[page scan 33]` when there is no printed number. Use the full quoted value, such as `--page "2 (scan 34)"`, when checking a verse. Blank OCR and unlabelled canvases without OCR are skipped. Inspect these against the scan during review. It does not mark any verse checked.
+[Wellcome Collection](https://wellcomecollection.org/works/afmgm695) lists this translation under a Public Domain Mark. The translator's death date and India and US clearance remain unverified; the Public Domain Mark alone does not establish clearance for import. The repository template does not include verified file hashes, and no completed scan review or import is recorded in this repository. Run `python scripts/fetch_brihat_jataka.py` with network access to stage a new `brihat-jataka-1885` directory under the data directory. The script reads the PDF from the IIIF sequence and reconstructs lines from each canvas’s ALTO OCR. It writes the PDF, marked OCR and a source TOML with separate hashes for the scan, marked OCR before corrections and final text. Printed labels repeat and have gaps. Each marker includes the one-based scan position, such as `[page 2 (scan 34)]`, or just `[page scan 33]` when there is no printed number. Use the full quoted value, such as `--page "2 (scan 34)"`, when checking a verse. Blank OCR and unlabelled canvases without OCR are skipped. Inspect these against the scan during review. It does not mark any verse checked.
 
 Staging reads only ALTO PrintSpace lines, ordered by vertical then horizontal position. It removes known OCR variants of the running title, chapter abbreviation and matching page number at the top of each scan. A page break can then continue the previous verse without adding header text.
 
