@@ -5,6 +5,7 @@ Agents read this before every task, so keep it short: newest first, one line eac
 
 <!-- - YYYY-MM-DD: what was decided. Why: the reason. -->
 
+- 2027-01-01: Keep held_out pairs frozen and tune only on dev. Fail on invented final references and count rejected drafts separately to measure what reaches users.
 - 2026-12-28: Keep pytest below 9.2 in the mutation extra because mutmut 3.5 reads the removed _nodeid field during test collection.
 - 2026-12-28: Filter barred topics and require 50% weighted lexical coverage before ranking. Require complete cited sentences to prevent unsupported claims with valid IDs. See ADR 0002.
 - 2026-12-28: Windows starts directly from the stamped environment for offline use. Only get-model.bat pulls optional models, keeping the web API read-only for model status.
