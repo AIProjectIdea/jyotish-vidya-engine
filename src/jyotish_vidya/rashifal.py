@@ -37,10 +37,10 @@ WEIGHT = {
 }
 AREA = {  # (hi good, hi caution, en good, en caution)
     "sun": (
-        "मान-सम्मान और स्वास्थ्य अच्छा रहेगा",
-        "थकान और अधिकारियों से मतभेद से बचें",
-        "standing and health are good",
-        "avoid fatigue and friction with authority",
+        "मान-सम्मान बढ़ सकता है",
+        "अधिकारियों से मतभेद से बचें",
+        "your standing may improve",
+        "avoid friction with authority",
     ),
     "moon": (
         "मन प्रसन्न रहेगा, काम बनेंगे",
@@ -86,9 +86,9 @@ AREA = {  # (hi good, hi caution, en good, en caution)
     ),
     "ketu": (
         "आध्यात्मिक रुचि बढ़ेगी",
-        "स्वास्थ्य पर ध्यान दें",
+        "भ्रम से बचें",
         "a turn towards the inner life",
-        "look after your health",
+        "check details to avoid confusion",
     ),
 }
 # Traditional associations, not classical prediction: number of the Moon-sign lord, colour of

@@ -9,6 +9,6 @@ What the engine does:
 - **Under 18s**: an age gate is shown before first use. Section 9 requires verifiable parental consent for a child's data.
 - **The assistant** runs on a local Ollama model, so questions do not leave the machine that runs the server.
 
-Disclaimers: the footer and the `disclaimer` rule say that Jyotish is a traditional discipline, not an established science. Health, money, legal and marriage decisions should not rest on it alone. The assistant refuses pregnancy, illness, death, investment and legal questions outright. Do not advertise cures or guaranteed results (ASCI code; Consumer Protection Act 2019).
+Disclaimers: the footer and the `disclaimer` rule say that Jyotish is a traditional discipline, not an established science. Health, money, legal and marriage decisions should not rest on it alone. The assistant refuses health, injury, pregnancy, childbirth, lifespan, death, investment, gambling and legal outcome questions. If no evidence meets the relevance threshold, it returns no chart facts or passages and skips Ollama. Do not advertise cures or guaranteed results (ASCI code; Consumer Protection Act 2019).
 
 Distribution: web first. Apple guideline 4.3(b) treats fortune telling as saturated and has rejected horoscope apps. On Google Play, a date of birth must be declared in the Data safety form.

@@ -45,6 +45,7 @@ def test_repeated_verses(tmp_path, monkeypatch):
     try:
         ids = ["work-edition:२.१", "work-edition:२.१-2"]
         assert rag.check_citations(f"संदर्भ [{ids[0]}] [{ids[1]}]।", set(ids))[0]
+        assert rag.check_support(f"पहला उदाहरण [{ids[0]}]।", {ids[0]: "पहला उदाहरण।"})[0]
         for cid, text in zip(ids, ["पहला उदाहरण।", "दूसरा उदाहरण।"], strict=True):
             record = source(cid)
             assert record["kind"] == "verse" and record["checked"] == "text"
@@ -102,6 +103,14 @@ def test_screen_citations_resolve():
     ids.update(response_rules(client.get("/api/panchang", params={"lat": 28.6, "lon": 77.2})))
     for sign in range(12):
         ids.update(response_rules(client.get("/api/rashifal", params={"sign": sign, "period": "weekly"})))
+    for cid in ids:
+        assert source(cid)["text_hi"]
+    assert js.count('class="cite"') == 1
+    assert "data-cite=" in js
+
+
+def test_ask_citations_resolve(assistant_clock):
+    ids = set()
     for question in ("Am I Manglik?", "Should I invest?"):
         answer = client.post("/api/ask", json={"question": question, "birth": BIRTH, "use_llm": False}).json()
         ids.update(rule_ids(answer))
@@ -116,5 +125,10 @@ def test_screen_citations_resolve():
         assert set(re.findall(r"\[([^\]]+)\]", answer["answer"])) <= supplied
     for cid in ids:
         assert source(cid)["text_hi"]
-    assert js.count('class="cite"') == 1
-    assert "data-cite=" in js
+
+
+def test_disclaimer_is_resolvable_but_never_retrieved():
+    result = rag.answer("Meri sehat kaisi rahegi?", use_llm=False)
+    assert result["mode"] == "refused"
+    assert result["sources"] == [source("disclaimer")]
+    assert all(d["id"] != "disclaimer" for d in rag.documents())

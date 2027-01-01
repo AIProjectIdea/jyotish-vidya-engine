@@ -9,7 +9,7 @@ A Hindi-first Vedic astrology (Jyotish) engine and web app. Every answer shows w
 - **Vimshottari Dasha**: Mahadasha, Antardasha and Pratyantar
 - **Yogas**: Pancha Mahapurusha, Gajakesari, Budhaditya, Chandra-Mangala, Kemadruma (with cancellation), Neecha Bhanga
 - **Rashifal**: daily, weekly and monthly, from the planets' real transits from the Moon sign
-- **पूछें (Ask)**: a chart-aware assistant on a local model. Every sentence cites a computed fact or a rule, and invented citations are rejected.
+- **पूछें (Ask)**: a chart-aware assistant on a local model. Each claim must match its cited chart fact, rule or verse. Unsupported questions receive a short reply with no sources.
 
 No signup, no ads, and birth data is never stored. Hindi, Hinglish and English.
 
@@ -75,9 +75,16 @@ flowchart LR
   E --> K[kundli.py] --> D[dasha / yogas / doshas / matching]
   E --> P[panchang.py] & R[rashifal.py]
   D --> F[Numbered facts F1..Fn]
-  Q[Question] --> RET[BM25 + bge-m3<br/>rules.toml + public-domain corpus]
-  F & RET --> L[qwen3:14b via Ollama]
-  L --> C{Every sentence cited?<br/>Every citation real?}
+  Q[Question] --> T{Barred topic?}
+  T -- yes --> X[Refused]
+  T -- no --> RET[Rules and screened verses]
+  F & RET --> G{At least 50% weighted coverage?}
+  G -- no --> N[No supporting source]
+  G -- yes --> S[Rank eligible evidence with BM25 and optional bge-m3]
+  S --> L[qwen3 via local Ollama]
+  S -- offline --> RO
+  L -- NO_SOURCE --> N
+  L --> C{Every claim supported by its citations?}
   C -- yes --> A[Answer + sources + verification level]
   C -- no, after one retry --> RO[Rule-only answer] --> A
 ```

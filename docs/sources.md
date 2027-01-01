@@ -26,3 +26,5 @@ The Sanskrit verses are ancient. **Translations and commentaries are new works w
 | Saravali, Jataka Parijata | Old Sanskrit editions, checked book by book | Modern Hindi tikas |
 
 The corpus is not shipped in this repository. It lives in the data folder (`JYOTISH_DATA_DIR`, default `~/.cache/jyotish-vidya`), and the owner adds texts with `jyotish corpus add`.
+
+The assistant and transit forecasts deliberately omit illness, injury, longevity and children from interpretations and search keys. The disclaimer can mention health to explain the limits of the service. The assistant excludes owner-added verses with barred terms from retrieval.
