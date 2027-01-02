@@ -71,6 +71,13 @@ See [source and page requirements](docs/sources.md#page-based-import) before add
 ## Check
 `bash scripts/check.sh` runs lint, the test suite and the rule-only evaluation on this PC. Add `--llm` to also ask the local model three questions. There are no GitHub Actions.
 
+Run `make screenshots` to capture reachable page states and dialogs at desktop and phone sizes
+in `docs/screenshots/` and check them for axe accessibility violations and horizontal overflow.
+The target installs Playwright and axe in `.venv` and runs setup; if Chromium is missing, install it
+with `.venv/bin/python -m playwright install chromium` (Windows: `.venv/Scripts/python.exe -m playwright install chromium`),
+then rerun the target. The audit exits with an error for serious or critical violations or overflow.
+The screenshots are ignored by Git.
+
 ### Bilingual evaluation (not astrologer-verified)
 
 Run `make evaluate` for separate rule-only and local Ollama reports. In the installed environment,

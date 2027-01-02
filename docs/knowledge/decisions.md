@@ -1,7 +1,7 @@
 # Recent decisions
 
-Agents read this before every task, so keep it short: newest first, one line each, about
-20 lines. Move older lines to `decisions-archive.md` in this folder.
+Agents read this before every task, so keep it short: newest first, one decision per line.
+Move older entries to `decisions-archive.md` in this folder.
 
 <!-- - YYYY-MM-DD: what was decided. Why: the reason. -->
 - 2027-01-02: Install Playwright and axe only through `make screenshots` so Windows startup and unit tests stay independent of browser tooling.
