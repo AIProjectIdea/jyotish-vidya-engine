@@ -23,3 +23,11 @@ evaluate:
 	PY=.venv/bin/python; [ -x .venv/Scripts/python.exe ] && PY=.venv/Scripts/python.exe; \
 	uv pip install --python "$$PY" -q -e . && \
 	"$$PY" scripts/evaluate.py
+
+.PHONY: screenshots
+screenshots:
+	[ -d .venv ] || uv venv --python 3.11 .venv
+	PY=.venv/bin/python; [ -x .venv/Scripts/python.exe ] && PY=.venv/Scripts/python.exe; \
+	uv pip install --python "$$PY" -q -e . playwright axe-playwright-python && \
+	"$$PY" -m jyotish_vidya.cli setup && \
+	"$$PY" scripts/screenshots.py
